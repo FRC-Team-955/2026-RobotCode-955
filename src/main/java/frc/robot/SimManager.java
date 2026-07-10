@@ -477,6 +477,9 @@ public class SimManager {
         private static final StructArrayPublisher<Pose3d> countdownPointsPublisher = NetworkTableInstance.getDefault()
                 .getStructArrayTopic("/AdvantageKit/RealOutputs/FieldSimulation/CountdownPoints", Pose3d.struct)
                 .publish();
+        private static final StructArrayPublisher<Pose3d> waypointsPublisher = NetworkTableInstance.getDefault()
+                .getStructArrayTopic("/AdvantageKit/RealOutputs/FieldSimulation/Waypoints", Pose3d.struct)
+                .publish();
 
         public ObstacleCourseArena() {
             super(new ObstacleCourseObstaclesMap());
@@ -523,6 +526,7 @@ public class SimManager {
             }
             testPointsPublisher.set(testPoints.toArray(Pose3d[]::new));
             countdownPointsPublisher.set(new Pose3d[0]);
+            waypointsPublisher.set(new Pose3d[0]);
         }
 
         private static Pose3d testPoint(double x, double y) {
@@ -542,14 +546,30 @@ public class SimManager {
             return lowestWaypoint;
         }
 
+        private static void updatePublishedWaypoints() {
+            List<Pose3d> toPublish = new ArrayList<>();
+            for (var waypoint : waypoints) {
+                if (waypoint.index > lastWaypoint) {
+                    toPublish.add(new Pose3d(waypoint.position.getX(), waypoint.position.getY(), 0, new Rotation3d(0.0, Math.PI / 2.0, 0.0)));
+                }
+            }
+            waypointsPublisher.set(toPublish.toArray(Pose3d[]::new));
+        }
+
         private void reset() {
+            // Reset waypoints
             lastWaypoint = -1;
             nextWaypoint = getNextWaypoint();
+            updatePublishedWaypoints();
+
+            // Reset drivebase
             DriverStationSim.setEnabled(false);
             DriverStationSim.notifyNewData();
             SimManager.get().driveSimulation.setTransform(GeometryConvertor.toDyn4jTransform(new Pose2d(start, new Rotation2d())));
             SimManager.get().driveSimulation.setLinearVelocity(0, 0);
             SimManager.get().driveSimulation.setAngularVelocity(0);
+
+            // Start countdown timer
             countdownStartTime = Timer.getFPGATimestamp();
             runStartTime = -1;
         }
@@ -562,6 +582,8 @@ public class SimManager {
         private static final Pose3d countdownThreeLeft = new Pose3d(4, 4.5, 2, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
         private static final Pose3d countdownTwoLeft = new Pose3d(4, 4, 2, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
         private static final Pose3d countdownOneLeft = new Pose3d(4, 3.5, 2, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
+
+        private static final double distanceForWaypointCompleted = 0.5;
 
         @Override
         public void simulationSubTick(int tickNum) {
@@ -581,6 +603,12 @@ public class SimManager {
                     else if (timeElapsed < 2 * countdownTime / 3.0)
                         countdownPointsPublisher.set(new Pose3d[]{countdownTwoLeft, countdownOneLeft});
                     else countdownPointsPublisher.set(new Pose3d[]{countdownOneLeft});
+                }
+            } else if (runStartTime != -1) {
+                if (nextWaypoint != null && nextWaypoint.position.getDistance(SimManager.get().driveSimulation.getSimulatedDriveTrainPose().getTranslation()) <= distanceForWaypointCompleted) {
+                    lastWaypoint = nextWaypoint.index;
+                    nextWaypoint = getNextWaypoint();
+                    updatePublishedWaypoints();
                 }
             }
 
