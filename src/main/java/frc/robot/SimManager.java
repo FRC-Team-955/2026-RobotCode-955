@@ -6,6 +6,7 @@ import edu.wpi.first.math.geometry.*;
 import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.networktables.NetworkTableInstance;
 import edu.wpi.first.networktables.StructArrayPublisher;
+import edu.wpi.first.networktables.StructPublisher;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj.simulation.DriverStationSim;
@@ -418,7 +419,6 @@ public class SimManager {
         private static Translation2d start = new Translation2d();
         private static Translation2d end = new Translation2d();
         private static final List<Waypoint> waypoints = new ArrayList<>();
-        private static long finalWaypoint = -1;
 
         private static long lastWaypoint = -1;
         private static Waypoint nextWaypoint = null;
@@ -443,9 +443,6 @@ public class SimManager {
                                     if (index < 0)
                                         throw new RuntimeException("Bad waypoint index");
                                     waypoints.add(new Waypoint(new Translation2d(x, y), index));
-
-                                    if (index > finalWaypoint)
-                                        finalWaypoint = index;
                                 }
                                 case "rectangle" -> {
                                     var width = (double) entry.get("width");
@@ -479,6 +476,12 @@ public class SimManager {
                 .publish();
         private static final StructArrayPublisher<Pose3d> waypointsPublisher = NetworkTableInstance.getDefault()
                 .getStructArrayTopic("/AdvantageKit/RealOutputs/FieldSimulation/Waypoints", Pose3d.struct)
+                .publish();
+        private static final StructPublisher<Pose3d> startPublisher = NetworkTableInstance.getDefault()
+                .getStructTopic("/AdvantageKit/RealOutputs/FieldSimulation/Start", Pose3d.struct)
+                .publish();
+        private static final StructPublisher<Pose3d> endPublisher = NetworkTableInstance.getDefault()
+                .getStructTopic("/AdvantageKit/RealOutputs/FieldSimulation/End", Pose3d.struct)
                 .publish();
 
         public ObstacleCourseArena() {
@@ -527,10 +530,16 @@ public class SimManager {
             testPointsPublisher.set(testPoints.toArray(Pose3d[]::new));
             countdownPointsPublisher.set(new Pose3d[0]);
             waypointsPublisher.set(new Pose3d[0]);
+            startPublisher.set(marker(start));
+            endPublisher.set(marker(end));
         }
 
         private static Pose3d testPoint(double x, double y) {
             return new Pose3d(x, y, -0.05, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
+        }
+
+        private static Pose3d marker(Translation2d t) {
+            return new Pose3d(t.getX(), t.getY(), 0, new Rotation3d(0.0, Math.PI / 2.0, 0.0));
         }
 
         private static Waypoint getNextWaypoint() {
@@ -550,7 +559,7 @@ public class SimManager {
             List<Pose3d> toPublish = new ArrayList<>();
             for (var waypoint : waypoints) {
                 if (waypoint.index > lastWaypoint) {
-                    toPublish.add(new Pose3d(waypoint.position.getX(), waypoint.position.getY(), 0, new Rotation3d(0.0, Math.PI / 2.0, 0.0)));
+                    toPublish.add(marker(waypoint.position));
                 }
             }
             waypointsPublisher.set(toPublish.toArray(Pose3d[]::new));
@@ -584,6 +593,7 @@ public class SimManager {
         private static final Pose3d countdownOneLeft = new Pose3d(4, 3.5, 2, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
 
         private static final double distanceForWaypointCompleted = 0.5;
+        private static final double distanceForEndCompleted = 0.25;
 
         @Override
         public void simulationSubTick(int tickNum) {
@@ -605,10 +615,30 @@ public class SimManager {
                     else countdownPointsPublisher.set(new Pose3d[]{countdownOneLeft});
                 }
             } else if (runStartTime != -1) {
-                if (nextWaypoint != null && nextWaypoint.position.getDistance(SimManager.get().driveSimulation.getSimulatedDriveTrainPose().getTranslation()) <= distanceForWaypointCompleted) {
-                    lastWaypoint = nextWaypoint.index;
-                    nextWaypoint = getNextWaypoint();
-                    updatePublishedWaypoints();
+                var robot = SimManager.get().driveSimulation.getSimulatedDriveTrainPose().getTranslation();
+                if (nextWaypoint != null) {
+                    if (nextWaypoint.position.getDistance(robot) <= distanceForWaypointCompleted) {
+                        lastWaypoint = nextWaypoint.index;
+                        nextWaypoint = getNextWaypoint();
+                        updatePublishedWaypoints();
+                    }
+                } else {
+                    // No more waypoints left
+                    if (end.getDistance(robot) <= distanceForEndCompleted) {
+                        // Done
+
+                        // Count time and reset timers
+                        var totalTime = Timer.getFPGATimestamp() - runStartTime;
+                        System.out.println("Time: " + totalTime);
+                        countdownStartTime = -1;
+                        runStartTime = -1;
+
+                        // Stop drivebase
+                        DriverStationSim.setEnabled(false);
+                        DriverStationSim.notifyNewData();
+                        SimManager.get().driveSimulation.setLinearVelocity(0, 0);
+                        SimManager.get().driveSimulation.setAngularVelocity(0);
+                    }
                 }
             }
 
