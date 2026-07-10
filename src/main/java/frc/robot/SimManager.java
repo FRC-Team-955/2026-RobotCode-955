@@ -472,10 +472,24 @@ public class SimManager {
 
             physicsWorld.setSettings(settings);
 
-            final double testPointSpacing = 0.1;
             List<Pose3d> testPoints = new ArrayList<>();
-            for (double x = 0.0; x <= fieldSize; x += testPointSpacing) {
-                for (double y = 0.0; y <= fieldSize; y += testPointSpacing) {
+
+            // Top and bottom edges
+            final double edgePointSpacing = 0.5;
+            for (double y = 0.0; y <= fieldSize; y += edgePointSpacing) {
+                testPoints.add(testPoint(0, y));
+                testPoints.add(testPoint(fieldSize, y));
+            }
+            // Side edges
+            for (double x = edgePointSpacing; x < fieldSize; x += edgePointSpacing) {
+                testPoints.add(testPoint(x, 0));
+                testPoints.add(testPoint(x, fieldSize));
+            }
+
+            // Scan for obstacles
+            final double obstaclePointSpacing = 0.1;
+            for (double x = 0.0; x <= fieldSize; x += obstaclePointSpacing) {
+                for (double y = 0.0; y <= fieldSize; y += obstaclePointSpacing) {
                     for (var body : this.physicsWorld.getBodies()) {
                         var bodyPose = GeometryConvertor.toWpilibPose2d(body.getTransform());
                         var testPoint = new Translation2d(
@@ -484,13 +498,17 @@ public class SimManager {
                         ).rotateBy(bodyPose.getRotation().unaryMinus());
                         for (var fixture : body.getFixtures()) {
                             if (fixture.getShape().contains(GeometryConvertor.toDyn4jVector2(testPoint))) {
-                                testPoints.add(new Pose3d(x, y, 0, new Rotation3d(0.0, -Math.PI / 2.0, 0.0)));
+                                testPoints.add(testPoint(x, y));
                             }
                         }
                     }
                 }
             }
             testPointsPublisher.set(testPoints.toArray(Pose3d[]::new));
+        }
+
+        private static Pose3d testPoint(double x, double y) {
+            return new Pose3d(x, y, -0.05, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
         }
 
         @Override
