@@ -1,0 +1,685 @@
+<!-- Warning: 95% AI generated -->
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1"/>
+    <title>ObstacleMap Editor</title>
+    <style>
+        :root { color-scheme: light dark; }
+        body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; overflow: hidden; }
+        .app { display: grid; grid-template-columns: 320px 1fr 320px; gap: 12px; padding: 12px; height: 100vh; box-sizing: border-box; overflow: hidden; align-items: stretch; }
+        .panel { border: 1px solid rgba(127,127,127,.35); border-radius: 10px; padding: 10px; overflow: auto; background: color-mix(in srgb, Canvas 92%, transparent); }
+        h1 { font-size: 14px; margin: 0 0 10px 0; opacity: .9; }
+        .row { display: flex; gap: 8px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
+        button, select, input { font: inherit; }
+        button { padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(127,127,127,.35); background: Canvas; cursor: pointer; }
+        button:disabled { opacity: .5; cursor: not-allowed; }
+        input[type="number"] { width: 110px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(127,127,127,.35); background: Canvas; }
+        label { font-size: 12px; opacity: .85; }
+        .small { font-size: 12px; opacity: .85; }
+        canvas { width: 100%; /* height: 100%; */ display: block; background: Canvas; border-radius: 10px; border: 1px solid rgba(127,127,127,.35); overflow: hidden; }
+        #canvasWrap { position: relative; overflow: hidden; }
+        #status { color: #b00; font-size: 12px; margin-top: 8px; white-space: pre-wrap; }
+        .sectionTitle { margin: 10px 0 6px 0; font-size: 12px; opacity: .8; }
+        .fieldGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+        .field { display: grid; gap: 4px; }
+        .hidden { display: none !important; }
+        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="panel">
+        <h1>Load / Edit</h1>
+
+        <div class="row">
+            <button id="btnOpen">Open .obstaclemap</button>
+            <input id="fileInput" type="file" accept=".obstaclemap,.json,application/json" class="hidden"/>
+        </div>
+
+        <div class="row">
+            <button id="btnSave">Save .obstaclemap</button>
+        </div>
+
+        <div class="sectionTitle">Add</div>
+        <div class="row">
+            <button id="btnAddRect">Add Rectangle</button>
+            <button id="btnAddEllipse">Add Ellipse</button>
+        </div>
+        <div class="row">
+            <button id="btnAddStart">Add Start</button>
+            <button id="btnAddEnd">Add End</button>
+        </div>
+        <div class="row">
+            <button id="btnAddWaypoint">Add Waypoint</button>
+        </div>
+
+        <div class="sectionTitle">Select</div>
+        <div class="row" style="align-items:flex-start;">
+            <select id="selItem" size="12" style="width:100%; min-height: 240px;"></select>
+        </div>
+
+        <div class="row">
+            <button id="btnDelete" title="Delete selected item" disabled>Delete Selected</button>
+        </div>
+
+        <!--
+        <div class="sectionTitle">Notes</div>
+        <div class="small mono">
+          JSON: array of objects.
+          <br/>x/y: floats, center.
+          <br/>Origin (0,0) = bottom-right.
+          <br/>rotation: radians about center.
+        </div>
+        -->
+    </div>
+
+    <div class="panel" id="canvasWrap">
+        <canvas id="c" width="900" height="900" aria-label="ObstacleMap canvas"></canvas>
+    </div>
+
+    <div class="panel">
+        <h1>Properties</h1>
+
+        <div id="editorNone" class="small">Select an item from the list.</div>
+
+        <div id="editorObstacle" class="hidden">
+            <div class="sectionTitle">Rectangle / Ellipse</div>
+            <div class="fieldGrid">
+                <div class="field">
+                    <label>Type</label>
+                    <div class="small mono" id="propType"></div>
+                </div>
+                <div class="field">
+                    <label>Rotation (°)</label>
+                    <input type="number" id="propRotation" step="5"/>
+                </div>
+                <div class="field">
+                    <label>Width</label>
+                    <input type="number" id="propWidth" step="0.25"/>
+                </div>
+                <div class="field">
+                    <label>Height</label>
+                    <input type="number" id="propHeight" step="0.25"/>
+                </div>
+                <div class="field">
+                    <label>X</label>
+                    <input type="number" id="propX1" step="0.25"/>
+                </div>
+                <div class="field">
+                    <label>Y</label>
+                    <input type="number" id="propY1" step="0.25"/>
+                </div>
+            </div>
+        </div>
+
+        <div id="editorPoint" class="hidden">
+            <div class="sectionTitle">Start / End</div>
+            <div class="fieldGrid">
+                <div class="field">
+                    <label>Type</label>
+                    <div class="small mono" id="propPointType"></div>
+                </div>
+                <div class="field">
+                    <label>X</label>
+                    <input type="number" id="propX2" step="0.25"/>
+                </div>
+                <div class="field">
+                    <label>Y</label>
+                    <input type="number" id="propY2" step="0.25"/>
+                </div>
+            </div>
+        </div>
+
+        <div id="editorWaypoint" class="hidden">
+            <div class="sectionTitle">Waypoint</div>
+            <div class="fieldGrid">
+                <div class="field">
+                    <label>Index (integer)</label>
+                    <input type="number" id="propIndex" step="1"/>
+                </div>
+                <div class="field">
+                    <label>X</label>
+                    <input type="number" id="propX3" step="0.25"/>
+                </div>
+                <div class="field">
+                    <label>Y</label>
+                    <input type="number" id="propY3" step="0.25"/>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const GRID = 10;
+
+    const c = document.getElementById('c');
+    const ctx = c.getContext('2d');
+
+    const selItem = document.getElementById('selItem');
+
+    const btnOpen = document.getElementById('btnOpen');
+    /** @type {HTMLInputElement} */
+    const fileInput = document.getElementById('fileInput');
+    const btnSave = document.getElementById('btnSave');
+
+    const btnAddRect = document.getElementById('btnAddRect');
+    const btnAddEllipse = document.getElementById('btnAddEllipse');
+    const btnAddStart = document.getElementById('btnAddStart');
+    const btnAddEnd = document.getElementById('btnAddEnd');
+    const btnAddWaypoint = document.getElementById('btnAddWaypoint');
+
+    const btnDelete = document.getElementById('btnDelete');
+
+    const editorNone = document.getElementById('editorNone');
+    const editorObstacle = document.getElementById('editorObstacle');
+    const editorPoint = document.getElementById('editorPoint');
+    const editorWaypoint = document.getElementById('editorWaypoint');
+
+    const propType = document.getElementById('propType');
+    const propRotation = document.getElementById('propRotation');
+    const propWidth = document.getElementById('propWidth');
+    const propHeight = document.getElementById('propHeight');
+    const propX1 = document.getElementById('propX1');
+    const propY1 = document.getElementById('propY1');
+
+    const propPointType = document.getElementById('propPointType');
+    const propX2 = document.getElementById('propX2');
+    const propY2 = document.getElementById('propY2');
+
+    const propIndex = document.getElementById('propIndex');
+    const propX3 = document.getElementById('propX3');
+    const propY3 = document.getElementById('propY3');
+
+    let items = [];
+    let selectedIndex = -1;
+
+    const unit = () => Math.min(c.width, c.height) / GRID;
+    const ox = () => (c.width - unit() * GRID) / 2;
+    const oy = () => (c.height - unit() * GRID) / 2;
+
+    function safeInt(n) {
+      n = Number(n);
+      if (!Number.isFinite(n)) return 0;
+      return Math.trunc(n);
+    }
+
+    function dataToScreen(x, y) {
+      // data: (0,0)=bottom-right. screen: (0,0)=top-left.
+      const u = unit();
+      return {
+        x: ox() + u * (GRID - x),
+        y: oy() + u * (GRID - y),
+        u
+      };
+    }
+
+    function itemLabel(obj, idx) {
+      if (!obj || !obj.type) return `? (${idx})`;
+      if (obj.type === 'rectangle') return `Rectangle #${idx}`;
+      if (obj.type === 'ellipse') return `Ellipse #${idx}`;
+      if (obj.type === 'start') return `Start`;
+      if (obj.type === 'end') return `End`;
+      if (obj.type === 'waypoint') return `Waypoint #${idx} (index=${safeInt(obj.index)})`;
+      return `${obj.type} #${idx}`;
+    }
+
+    function isStartExists() { return items.some(o => o.type === 'start'); }
+    function isEndExists() { return items.some(o => o.type === 'end'); }
+
+    function addObject(obj) {
+      items.push(obj);
+      renderList();
+      selectByArrayIndex(items.length - 1);
+      draw();
+    }
+
+    function defaultObstacle(type) {
+      return {
+        type,
+        width: 6,
+        height: 2,
+        rotation: 0,
+        x: 10,
+        y: 10
+      };
+    }
+
+    function defaultStart() { return { type: 'start', x: 10, y: 10 }; }
+    function defaultEnd() { return { type: 'end', x: 14, y: 10 }; }
+    function defaultWaypoint() { return { type: 'waypoint', x: 12, y: 12, index: 0 }; }
+
+    function normalizeLoadedObject(o) {
+      if (!o || typeof o !== 'object' || !o.type) return null;
+      const t = o.type;
+
+      if (t === 'rectangle' || t === 'ellipse') {
+        return {
+          type: t,
+          width: o.width ?? 6,
+          height: o.height ?? 2,
+          rotation: Number(o.rotation ?? 0),
+          x: o.x ?? 10,
+          y: o.y ?? 10
+        };
+      }
+
+      if (t === 'start') {
+        return { type: 'start', x: o.x ?? 10, y: o.y ?? 10 };
+      }
+
+      if (t === 'end') {
+        return { type: 'end', x: o.x ?? 14, y: o.y ?? 10 };
+      }
+
+      if (t === 'waypoint') {
+        return {
+          type: 'waypoint',
+          x: o.x ?? 12,
+          y: o.y ?? 12,
+          index: safeInt(o.index ?? 0)
+        };
+      }
+
+      return null;
+    }
+
+    function renderList() {
+      selItem.innerHTML = '';
+      items.forEach((o, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        opt.textContent = itemLabel(o, idx);
+        selItem.appendChild(opt);
+      });
+      const hasSelection = selectedIndex >= 0 && selectedIndex < items.length;
+      if (!hasSelection) selectedIndex = items.length ? 0 : -1;
+      selItem.value = selectedIndex >= 0 ? String(selectedIndex) : '';
+      btnDelete.disabled = selectedIndex < 0;
+    }
+
+    function selectByArrayIndex(idx) {
+      if (idx < 0 || idx >= items.length) return;
+      selectedIndex = idx;
+      selItem.value = String(selectedIndex);
+      btnDelete.disabled = false;
+      updateEditorFromSelection();
+      draw();
+    }
+
+    selItem.addEventListener('change', () => {
+      const v = Number(selItem.value);
+      selectByArrayIndex(Number.isFinite(v) ? v : -1);
+    });
+
+    function updateEditorFromSelection() {
+      const o = items[selectedIndex];
+      editorNone.classList.toggle('hidden', !(selectedIndex >= 0 && o));
+      editorObstacle.classList.add('hidden');
+      editorPoint.classList.add('hidden');
+      editorWaypoint.classList.add('hidden');
+
+      if (!o) return;
+
+      if (o.type === 'rectangle' || o.type === 'ellipse') {
+        editorObstacle.classList.remove('hidden');
+        propType.textContent = o.type;
+        propRotation.value = String(o.rotation / Math.PI * 180 ?? 0);
+        propWidth.value = String(o.width ?? 0);
+        propHeight.value = String(o.height ?? 0);
+        propX1.value = String(o.x ?? 0);
+        propY1.value = String(o.y ?? 0);
+        return;
+      }
+
+      if (o.type === 'start' || o.type === 'end') {
+        editorPoint.classList.remove('hidden');
+        propPointType.textContent = o.type;
+        propX2.value = String(o.x ?? 0);
+        propY2.value = String(o.y ?? 0);
+        return;
+      }
+
+      if (o.type === 'waypoint') {
+        editorWaypoint.classList.remove('hidden');
+        propIndex.value = String(o.index ?? 0);
+        propX3.value = String(o.x ?? 0);
+        propY3.value = String(o.y ?? 0);
+        return;
+      }
+    }
+
+    function setSelected(patch) {
+      if (selectedIndex < 0) return;
+      const o = items[selectedIndex];
+      if (!o) return;
+      items[selectedIndex] = { ...o, ...patch };
+      renderList();
+      // Keep selection stable:
+      selItem.value = String(selectedIndex);
+      updateEditorFromSelection();
+      draw();
+    }
+
+    function onFloatInput(el, fn) {
+      el.addEventListener('input', () => {
+        const v = Number(el.value);
+        fn(v);
+      });
+    }
+
+    function onIntInput(el, fn) {
+      el.addEventListener('input', () => {
+        const v = Number(el.value);
+        fn(v);
+      });
+    }
+
+    onFloatInput(propRotation, (v) => {
+      const o = items[selectedIndex];
+      if (!o || (o.type !== 'rectangle' && o.type !== 'ellipse')) return;
+      setSelected({ rotation: Number.isFinite(v) ? v / 180 * Math.PI : 0 });
+    });
+    onFloatInput(propWidth, (v) => {
+      const o = items[selectedIndex];
+      if (!o || (o.type !== 'rectangle' && o.type !== 'ellipse')) return;
+      setSelected({ width: v });
+    });
+    onFloatInput(propHeight, (v) => {
+      const o = items[selectedIndex];
+      if (!o || (o.type !== 'rectangle' && o.type !== 'ellipse')) return;
+      setSelected({ height: v });
+    });
+    onFloatInput(propX1, (v) => {
+      const o = items[selectedIndex];
+      if (!o || (o.type !== 'rectangle' && o.type !== 'ellipse')) return;
+      setSelected({ x: v });
+    });
+    onFloatInput(propY1, (v) => {
+      const o = items[selectedIndex];
+      if (!o || (o.type !== 'rectangle' && o.type !== 'ellipse')) return;
+      setSelected({ y: v });
+    });
+
+    onFloatInput(propX2, (v) => {
+      const o = items[selectedIndex];
+      if (!o || (o.type !== 'start' && o.type !== 'end')) return;
+      setSelected({ x: v });
+    });
+    onFloatInput(propY2, (v) => {
+      const o = items[selectedIndex];
+      if (!o || (o.type !== 'start' && o.type !== 'end')) return;
+      setSelected({ y: v });
+    });
+
+    onIntInput(propIndex, (v) => {
+      const o = items[selectedIndex];
+      if (!o || o.type !== 'waypoint') return;
+      setSelected({ index: safeInt(v) });
+    });
+    onFloatInput(propX3, (v) => {
+      const o = items[selectedIndex];
+      if (!o || o.type !== 'waypoint') return;
+      setSelected({ x: v });
+    });
+    onFloatInput(propY3, (v) => {
+      const o = items[selectedIndex];
+      if (!o || o.type !== 'waypoint') return;
+      setSelected({ y: v });
+    });
+
+    btnDelete.addEventListener('click', () => {
+      if (selectedIndex < 0) return;
+      const removed = items.splice(selectedIndex, 1)[0];
+      selectedIndex = -1;
+      renderList();
+      if (items.length) {
+        selectedIndex = Math.min(selectedIndex + 1, items.length - 1);
+        selItem.value = String(selectedIndex);
+        updateEditorFromSelection();
+        draw();
+        btnDelete.disabled = false;
+      } else {
+        updateEditorFromSelection();
+        draw();
+      }
+    });
+
+    btnAddRect.addEventListener('click', () => {
+      addObject(defaultObstacle('rectangle'));
+    });
+    btnAddEllipse.addEventListener('click', () => {
+      addObject(defaultObstacle('ellipse'));
+    });
+    btnAddWaypoint.addEventListener('click', () => {
+      addObject(defaultWaypoint());
+    });
+
+    btnAddStart.addEventListener('click', () => {
+      const idx = items.findIndex(o => o.type === 'start');
+      if (idx >= 0) {
+        selectByArrayIndex(idx);
+        // Keep minimal: if it exists, just select it (don't add a second).
+        alert('Start already exists; selected it.');
+        return;
+      }
+      addObject(defaultStart());
+    });
+
+    btnAddEnd.addEventListener('click', () => {
+      const idx = items.findIndex(o => o.type === 'end');
+      if (idx >= 0) {
+        selectByArrayIndex(idx);
+        alert('End already exists; selected it.');
+        return;
+      }
+      addObject(defaultEnd());
+    });
+
+    btnOpen.addEventListener('click', () => fileInput.click());
+
+    let fileName = `obstaclemap-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.obstaclemap`;
+
+    fileInput.addEventListener('change', async () => {
+      const f = fileInput.files && fileInput.files[0];
+      if (!f) return;
+      try {
+        const text = await f.text();
+        const parsed = JSON.parse(text);
+        if (!Array.isArray(parsed)) throw new Error('Root JSON must be an array.');
+        const normalized = parsed.map(normalizeLoadedObject).filter(Boolean);
+        items = normalized;
+
+        // If multiple starts/ends exist in the file, we keep them as-is (since file might contain them).
+        // UI add buttons will only create when absent.
+        selectedIndex = items.length ? 0 : -1;
+        renderList();
+        if (selectedIndex >= 0) {
+          selItem.value = String(selectedIndex);
+          updateEditorFromSelection();
+        } else {
+          updateEditorFromSelection();
+        }
+        draw();
+        alert(`Loaded ${items.length} item(s) from ${f.name}.`);
+        fileName = f.name;
+      } catch (e) {
+        alert('Failed to load:\n' + (e && e.message ? e.message : String(e)));
+      } finally {
+        fileInput.value = '';
+      }
+    });
+
+    btnSave.addEventListener('click', () => {
+      const payload = items.map(o => {
+        // Ensure we only save allowed shape: do not add extra fields.
+        if (!o || !o.type) return null;
+        const t = o.type;
+        const x = o.x;
+        const y = o.y;
+        if (t === 'rectangle' || t === 'ellipse') {
+          return {
+            type: t,
+            width: o.width,
+            height: o.height,
+            rotation: Number(o.rotation),
+            x,
+            y,
+          };
+        }
+        if (t === 'start') return { type: 'start', x, y, };
+        if (t === 'end') return { type: 'end', x, y, };
+        if (t === 'waypoint') return { type: 'waypoint', x, y, index: safeInt(o.index) };
+        return null;
+      }).filter(Boolean);
+
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.download = fileName;
+      a.href = url;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    function drawGrid() {
+      const u = unit();
+      const startX = ox();
+      const startY = oy();
+      const size = u * GRID;
+
+      ctx.save();
+      ctx.clearRect(0, 0, c.width, c.height);
+
+      // Background grid
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(127,127,127,.18)';
+      for (let i = 0; i <= GRID; i++) {
+        // vertical
+        const x = startX + u * i;
+        ctx.beginPath();
+        ctx.moveTo(x, startY);
+        ctx.lineTo(x, startY + size);
+        ctx.stroke();
+
+        // horizontal
+        const y = startY + u * i;
+        ctx.beginPath();
+        ctx.moveTo(startX, y);
+        ctx.lineTo(startX + size, y);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function drawObstacle(o, idx) {
+      // Swap X and Y to match WPILib
+      const { x: cx, y: cy } = dataToScreen(o.y, o.x);
+      const u = unit();
+
+      const isSelected = idx === selectedIndex;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      const rot = Number(o.rotation) || 0;
+      # convert rotation from WPILib (+x = 0) to canvas (no clue)
+      ctx.rotate(Math.PI / 2.0 - rot);
+
+      if (o.type === 'rectangle') {
+        const w = (Number(o.width) || 0) * u;
+        const h = (Number(o.height) || 0) * u;
+
+        ctx.fillStyle = isSelected ? 'rgba(120, 180, 255, .35)' : 'rgba(120, 180, 255, .20)';
+        ctx.strokeStyle = isSelected ? 'rgba(80, 150, 255, .95)' : 'rgba(80, 150, 255, .65)';
+        ctx.lineWidth = isSelected ? 3 : 2;
+        ctx.beginPath();
+        ctx.rect(-w / 2, -h / 2, w, h);
+        ctx.fill();
+        ctx.stroke();
+      } else if (o.type === 'ellipse') {
+        const w = (Number(o.width) || 0) * u;
+        const h = (Number(o.height) || 0) * u;
+
+        ctx.fillStyle = isSelected ? 'rgba(180, 120, 255, .28)' : 'rgba(180, 120, 255, .16)';
+        ctx.strokeStyle = isSelected ? 'rgba(170, 90, 255, .95)' : 'rgba(170, 90, 255, .65)';
+        ctx.lineWidth = isSelected ? 3 : 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function drawPoint(o, idx) {
+      const { x: cx, y: cy } = dataToScreen(o.x, o.y);
+      const isSelected = idx === selectedIndex;
+
+      ctx.save();
+      const r = 6;
+
+      if (o.type === 'start') {
+        ctx.fillStyle = isSelected ? 'rgba(80, 220, 140, .95)' : 'rgba(80, 220, 140, .70)';
+        ctx.strokeStyle = isSelected ? 'rgba(20, 160, 95, .95)' : 'rgba(20, 160, 95, .55)';
+        ctx.lineWidth = isSelected ? 3 : 2;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(0,0,0,.75)';
+        ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
+        ctx.fillText('S', cx + 8, cy - 8);
+      } else if (o.type === 'end') {
+        ctx.fillStyle = isSelected ? 'rgba(255, 90, 90, .95)' : 'rgba(255, 90, 90, .70)';
+        ctx.strokeStyle = isSelected ? 'rgba(200, 30, 30, .95)' : 'rgba(200, 30, 30, .55)';
+        ctx.lineWidth = isSelected ? 3 : 2;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(0,0,0,.75)';
+        ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
+        ctx.fillText('E', cx + 8, cy - 8);
+      } else if (o.type === 'waypoint') {
+        ctx.fillStyle = isSelected ? 'rgba(70, 160, 255, .95)' : 'rgba(70, 160, 255, .70)';
+        ctx.strokeStyle = isSelected ? 'rgba(30, 110, 220, .95)' : 'rgba(30, 110, 220, .55)';
+        ctx.lineWidth = isSelected ? 3 : 2;
+        ctx.beginPath(); ctx.arc(cx, cy, r - 1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = 'rgba(0,0,0,.75)';
+        ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
+        const label = String(safeInt(o.index));
+        ctx.fillText(label, cx + 10, cy + 4);
+      }
+
+      ctx.restore();
+    }
+
+    function draw() {
+      drawGrid();
+      items.forEach((o, idx) => {
+        if (!o || !o.type) return;
+        if (o.type === 'rectangle' || o.type === 'ellipse') drawObstacle(o, idx);
+        else drawPoint(o, idx);
+      });
+    }
+
+    // Initial render
+    renderList();
+    updateEditorFromSelection();
+    draw();
+
+    // Keep UI buttons enabled/disabled based on presence (for "limited to 1" start/end).
+    function refreshAddButtonState() {
+      btnAddStart.disabled = false;
+      btnAddEnd.disabled = false;
+      // Minimalistic: we still allow pressing; it will select existing if present.
+    }
+    refreshAddButtonState();
+
+    // Redraw on resize (canvas stays fixed size; this is mostly for crispness).
+    // If you want true responsive canvas resizing, we can do that too.
+    window.addEventListener('resize', () => draw());
+</script>
+</body>
+</html>

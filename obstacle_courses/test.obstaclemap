@@ -1,0 +1,40 @@
+[
+  {
+    "type": "rectangle",
+    "width": 6.75,
+    "height": 2.25,
+    "rotation": 0.2617993877991494,
+    "x": 5.75,
+    "y": 3
+  },
+  {
+    "type": "start",
+    "x": 2.25,
+    "y": 2
+  },
+  {
+    "type": "end",
+    "x": 6.25,
+    "y": 3
+  },
+  {
+    "type": "waypoint",
+    "x": 3,
+    "y": 7,
+    "index": 0
+  },
+  {
+    "type": "waypoint",
+    "x": 16,
+    "y": 4,
+    "index": 1
+  },
+  {
+    "type": "ellipse",
+    "width": 2.5,
+    "height": 8.25,
+    "rotation": 1.1344640137963142,
+    "x": 5.25,
+    "y": 6
+  }
+]
