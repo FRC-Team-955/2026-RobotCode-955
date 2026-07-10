@@ -303,7 +303,7 @@ public class RobotState implements Periodic {
 
     @AutoLogOutput(key = "RobotState/Pose")
     public Pose2d getPose() {
-        return poseEstimator.getEstimatedPosition();
+        return SimManager.get().driveSimulation.getSimulatedDriveTrainPose();
     }
 
     public Translation2d getTranslation() {
