@@ -7,10 +7,12 @@ import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.networktables.NetworkTableInstance;
 import edu.wpi.first.networktables.StructArrayPublisher;
 import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj.simulation.DriverStationSim;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
 import frc.lib.Util;
+import frc.robot.controller.Controller;
 import frc.robot.subsystems.drive.DriveConstants;
 import org.dyn4j.dynamics.Settings;
 import org.dyn4j.geometry.Geometry;
@@ -413,6 +415,16 @@ public class SimManager {
     public static class ObstacleCourseArena extends SimulatedArena {
         private static final double fieldSize = 10.0;
 
+        private static Translation2d start = new Translation2d();
+        private static Translation2d end = new Translation2d();
+        private static final List<Waypoint> waypoints = new ArrayList<>();
+        private static long finalWaypoint = -1;
+
+        private static long lastWaypoint = -1;
+        private static Waypoint nextWaypoint = null;
+        private static double countdownStartTime = -1;
+        private static double runStartTime = -1;
+
         public static final class ObstacleCourseObstaclesMap extends FieldMap {
             public ObstacleCourseObstaclesMap() {
                 try {
@@ -424,14 +436,16 @@ public class SimManager {
                             var x = (double) entry.get("x");
                             var y = (double) entry.get("y");
                             switch ((String) entry.get("type")) {
-                                case "start" -> {
-
-                                }
-                                case "end" -> {
-
-                                }
+                                case "start" -> start = new Translation2d(x, y);
+                                case "end" -> end = new Translation2d(x, y);
                                 case "waypoint" -> {
                                     var index = Math.round((double) entry.get("index"));
+                                    if (index < 0)
+                                        throw new RuntimeException("Bad waypoint index");
+                                    waypoints.add(new Waypoint(new Translation2d(x, y), index));
+
+                                    if (index > finalWaypoint)
+                                        finalWaypoint = index;
                                 }
                                 case "rectangle" -> {
                                     var width = (double) entry.get("width");
@@ -459,6 +473,9 @@ public class SimManager {
 
         private static final StructArrayPublisher<Pose3d> testPointsPublisher = NetworkTableInstance.getDefault()
                 .getStructArrayTopic("/AdvantageKit/RealOutputs/FieldSimulation/TestPoints", Pose3d.struct)
+                .publish();
+        private static final StructArrayPublisher<Pose3d> countdownPointsPublisher = NetworkTableInstance.getDefault()
+                .getStructArrayTopic("/AdvantageKit/RealOutputs/FieldSimulation/CountdownPoints", Pose3d.struct)
                 .publish();
 
         public ObstacleCourseArena() {
@@ -505,19 +522,71 @@ public class SimManager {
                 }
             }
             testPointsPublisher.set(testPoints.toArray(Pose3d[]::new));
+            countdownPointsPublisher.set(new Pose3d[0]);
         }
 
         private static Pose3d testPoint(double x, double y) {
             return new Pose3d(x, y, -0.05, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
         }
 
+        private static Waypoint getNextWaypoint() {
+            Waypoint lowestWaypoint = null;
+            for (var waypoint : waypoints) {
+                if (
+                        (lowestWaypoint == null || waypoint.index < lowestWaypoint.index)
+                                && waypoint.index > lastWaypoint
+                ) {
+                    lowestWaypoint = waypoint;
+                }
+            }
+            return lowestWaypoint;
+        }
+
+        private void reset() {
+            lastWaypoint = -1;
+            nextWaypoint = getNextWaypoint();
+            DriverStationSim.setEnabled(false);
+            DriverStationSim.notifyNewData();
+            SimManager.get().driveSimulation.setTransform(GeometryConvertor.toDyn4jTransform(new Pose2d(start, new Rotation2d())));
+            SimManager.get().driveSimulation.setLinearVelocity(0, 0);
+            SimManager.get().driveSimulation.setAngularVelocity(0);
+            countdownStartTime = Timer.getFPGATimestamp();
+            runStartTime = -1;
+        }
+
         @Override
         public void placeGamePiecesOnField() {
         }
 
+        private static final double countdownTime = 1.5;
+        private static final Pose3d countdownThreeLeft = new Pose3d(4, 4.5, 2, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
+        private static final Pose3d countdownTwoLeft = new Pose3d(4, 4, 2, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
+        private static final Pose3d countdownOneLeft = new Pose3d(4, 3.5, 2, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
+
         @Override
         public void simulationSubTick(int tickNum) {
+            if (Controller.get().a().getAsBoolean() && (countdownStartTime == -1 || runStartTime != -1))
+                reset();
+
+            if (runStartTime == -1 && countdownStartTime != -1) {
+                double timeElapsed = Timer.getFPGATimestamp() - countdownStartTime;
+                if (timeElapsed >= countdownTime) {
+                    DriverStationSim.setEnabled(true);
+                    DriverStationSim.notifyNewData();
+                    runStartTime = Timer.getFPGATimestamp();
+                    countdownPointsPublisher.set(new Pose3d[0]);
+                } else {
+                    if (timeElapsed < countdownTime / 3.0)
+                        countdownPointsPublisher.set(new Pose3d[]{countdownThreeLeft, countdownTwoLeft, countdownOneLeft});
+                    else if (timeElapsed < 2 * countdownTime / 3.0)
+                        countdownPointsPublisher.set(new Pose3d[]{countdownTwoLeft, countdownOneLeft});
+                    else countdownPointsPublisher.set(new Pose3d[]{countdownOneLeft});
+                }
+            }
+
             super.simulationSubTick(tickNum);
         }
+
+        private record Waypoint(Translation2d position, long index) {}
     }
 }
