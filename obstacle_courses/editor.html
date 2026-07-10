@@ -200,12 +200,6 @@
     const ox = () => (c.width - unit() * GRID) / 2;
     const oy = () => (c.height - unit() * GRID) / 2;
 
-    function safeInt(n) {
-      n = Number(n);
-      if (!Number.isFinite(n)) return 0;
-      return Math.trunc(n);
-    }
-
     function dataToScreen(x, y) {
       // data: (0,0)=bottom-right. screen: (0,0)=top-left.
       const u = unit();
@@ -223,7 +217,7 @@
       if (obj.type === 'ellipse') return `Ellipse #${idx}`;
       if (obj.type === 'start') return `Start`;
       if (obj.type === 'end') return `End`;
-      if (obj.type === 'waypoint') return `Waypoint #${idx} (index=${safeInt(obj.index)})`;
+      if (obj.type === 'waypoint') return `Waypoint #${idx} (index=${obj.index})`;
       return `${obj.type} #${idx}`;
     }
 
@@ -261,7 +255,7 @@
           type: t,
           width: o.width ?? 6,
           height: o.height ?? 2,
-          rotation: Number(o.rotation ?? 0),
+          rotation: o.rotation ?? 0,
           x: o.x ?? 10,
           y: o.y ?? 10
         };
@@ -280,7 +274,7 @@
           type: 'waypoint',
           x: o.x ?? 12,
           y: o.y ?? 12,
-          index: safeInt(o.index ?? 0)
+          index: o.index ?? 0
         };
       }
 
@@ -304,14 +298,14 @@
     function selectByArrayIndex(idx) {
       if (idx < 0 || idx >= items.length) return;
       selectedIndex = idx;
-      selItem.value = String(selectedIndex);
+      selItem.value = selectedIndex.toString();
       btnDelete.disabled = false;
       updateEditorFromSelection();
       draw();
     }
 
     selItem.addEventListener('change', () => {
-      const v = Number(selItem.value);
+      const v = Number.parseInt(selItem.value);
       selectByArrayIndex(Number.isFinite(v) ? v : -1);
     });
 
@@ -366,14 +360,14 @@
 
     function onFloatInput(el, fn) {
       el.addEventListener('input', () => {
-        const v = Number(el.value);
+        const v = Number.parseFloat(el.value);
         fn(v);
       });
     }
 
     function onIntInput(el, fn) {
       el.addEventListener('input', () => {
-        const v = Number(el.value);
+        const v = Number.parseInt(el.value);
         fn(v);
       });
     }
@@ -418,7 +412,7 @@
     onIntInput(propIndex, (v) => {
       const o = items[selectedIndex];
       if (!o || o.type !== 'waypoint') return;
-      setSelected({ index: safeInt(v) });
+      setSelected({ index: v });
     });
     onFloatInput(propX3, (v) => {
       const o = items[selectedIndex];
@@ -525,14 +519,14 @@
             type: t,
             width: o.width,
             height: o.height,
-            rotation: Number(o.rotation),
+            rotation: Number.parseFloat(o.rotation),
             x,
             y,
           };
         }
         if (t === 'start') return { type: 'start', x, y, };
         if (t === 'end') return { type: 'end', x, y, };
-        if (t === 'waypoint') return { type: 'waypoint', x, y, index: safeInt(o.index) };
+        if (t === 'waypoint') return { type: 'waypoint', x, y, index: o.index };
         return null;
       }).filter(Boolean);
 
@@ -586,13 +580,13 @@
 
       ctx.save();
       ctx.translate(cx, cy);
-      const rot = Number(o.rotation) || 0;
+      const rot = o.rotation || 0;
       // convert rotation from WPILib (+x = 0) to canvas (no clue)
       ctx.rotate(Math.PI / 2.0 - rot);
 
       if (o.type === 'rectangle') {
-        const w = (Number(o.width) || 0) * u;
-        const h = (Number(o.height) || 0) * u;
+        const w = (o.width || 0) * u;
+        const h = (o.height || 0) * u;
 
         ctx.fillStyle = isSelected ? 'rgba(120, 180, 255, .35)' : 'rgba(120, 180, 255, .20)';
         ctx.strokeStyle = isSelected ? 'rgba(80, 150, 255, .95)' : 'rgba(80, 150, 255, .65)';
@@ -602,8 +596,8 @@
         ctx.fill();
         ctx.stroke();
       } else if (o.type === 'ellipse') {
-        const w = (Number(o.width) || 0) * u;
-        const h = (Number(o.height) || 0) * u;
+        const w = (o.width || 0) * u;
+        const h = (o.height || 0) * u;
 
         ctx.fillStyle = isSelected ? 'rgba(180, 120, 255, .28)' : 'rgba(180, 120, 255, .16)';
         ctx.strokeStyle = isSelected ? 'rgba(170, 90, 255, .95)' : 'rgba(170, 90, 255, .65)';
@@ -629,7 +623,7 @@
         ctx.strokeStyle = isSelected ? 'rgba(20, 160, 95, .95)' : 'rgba(20, 160, 95, .55)';
         ctx.lineWidth = isSelected ? 3 : 2;
         ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = 'rgba(0,0,0,.75)';
+
         ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
         ctx.fillText('S', cx + 8, cy - 8);
       } else if (o.type === 'end') {
@@ -637,7 +631,7 @@
         ctx.strokeStyle = isSelected ? 'rgba(200, 30, 30, .95)' : 'rgba(200, 30, 30, .55)';
         ctx.lineWidth = isSelected ? 3 : 2;
         ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = 'rgba(0,0,0,.75)';
+
         ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
         ctx.fillText('E', cx + 8, cy - 8);
       } else if (o.type === 'waypoint') {
@@ -646,10 +640,8 @@
         ctx.lineWidth = isSelected ? 3 : 2;
         ctx.beginPath(); ctx.arc(cx, cy, r - 1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-        ctx.fillStyle = 'rgba(0,0,0,.75)';
         ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
-        const label = String(safeInt(o.index));
-        ctx.fillText(label, cx + 10, cy + 4);
+        ctx.fillText(o.index.toString(), cx + 10, cy + 4);
       }
 
       ctx.restore();
