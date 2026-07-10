@@ -166,15 +166,15 @@ public class SimManager {
                         pose.getY() < FieldConstants.LinesHorizontal.leftTrenchOpenEnd
         ) {
             // We went over the bump
-            driveSimulation.setSimulationWorldPose(new Pose2d(
-                    pose.getX() + Math.random() * Math.signum(
-                            pose.getX() < FieldConstants.LinesVertical.center
-                                    ? pose.getX() - FieldConstants.LinesVertical.hubCenter
-                                    : pose.getX() - FieldConstants.LinesVertical.oppHubCenter
-                    ),
-                    pose.getY() + 2.0 * Math.random() - 1.0,
-                    pose.getRotation()
-            ));
+            //driveSimulation.setSimulationWorldPose(new Pose2d(
+            //        pose.getX() + Math.random() * Math.signum(
+            //                pose.getX() < FieldConstants.LinesVertical.center
+            //                        ? pose.getX() - FieldConstants.LinesVertical.hubCenter
+            //                        : pose.getX() - FieldConstants.LinesVertical.oppHubCenter
+            //        ),
+            //        pose.getY() + 2.0 * Math.random() - 1.0,
+            //        pose.getRotation()
+            //));
         }
         lastInNeutralZone = inNeutralZone;
 
