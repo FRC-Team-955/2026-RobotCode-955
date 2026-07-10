@@ -414,8 +414,9 @@ public class SimManager {
         }
     }
 
-
     public static class ObstacleCourseArena extends SimulatedArena {
+        private static final String courseName = System.getenv("COURSE_NAME");
+
         private static final double fieldSize = 10.0;
 
         private static Translation2d start = new Translation2d();
@@ -432,7 +433,7 @@ public class SimManager {
                 try {
                     Gson gson = new Gson();
 
-                    try (Reader reader = Files.newBufferedReader(Path.of("obstacle_courses", "test.obstaclemap"))) {
+                    try (Reader reader = Files.newBufferedReader(Path.of("obstacle_courses", courseName + ".obstaclemap"))) {
                         var data = gson.fromJson(reader, Map[].class);
                         for (var entry : data) {
                             var x = (double) entry.get("x");
@@ -573,7 +574,7 @@ public class SimManager {
 
             var runTime = Timer.getFPGATimestamp() - runStartTime;
             try {
-                Files.write(Path.of("obstacle_courses", "test_play_time.csv"), (runTime + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
+                Files.write(Path.of("obstacle_courses", courseName + "_play_time.csv"), (runTime + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
             } catch (IOException ex) {
                 throw new RuntimeException(ex);
             }
@@ -605,7 +606,7 @@ public class SimManager {
                 var runTime = Timer.getFPGATimestamp() - runStartTime;
                 System.out.println("Time: " + runTime);
                 try {
-                    Files.write(Path.of("obstacle_courses", "test_run_times.csv"), (runTime + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
+                    Files.write(Path.of("obstacle_courses", courseName + "_run_times.csv"), (runTime + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
                 } catch (IOException ex) {
                     throw new RuntimeException(ex);
                 }
