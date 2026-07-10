@@ -538,7 +538,7 @@ public class SimManager {
         }
 
         private static Pose3d testPoint(double x, double y) {
-            return new Pose3d(x, y, -0.05, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
+            return new Pose3d(x, y, 0, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
         }
 
         private static Pose3d marker(Translation2d t) {
@@ -631,8 +631,8 @@ public class SimManager {
         private static final Pose3d countdownTwoLeft = new Pose3d(4, 4, 2, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
         private static final Pose3d countdownOneLeft = new Pose3d(4, 3.5, 2, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
 
-        private static final double distanceForWaypointCompleted = 0.5;
-        private static final double distanceForEndCompleted = 0.25;
+        private static final double distanceForWaypointCompleted = 0.75;
+        private static final double distanceForEndCompleted = 0.5;
 
         @Override
         public void simulationSubTick(int tickNum) {
