@@ -651,6 +651,11 @@ public class SimManager {
                     else if (timeElapsed < 2 * countdownTime / 3.0)
                         countdownPointsPublisher.set(new Pose3d[]{countdownTwoLeft, countdownOneLeft});
                     else countdownPointsPublisher.set(new Pose3d[]{countdownOneLeft});
+
+                    // Ensure drivebase stays at start position
+                    SimManager.get().driveSimulation.setTransform(GeometryConvertor.toDyn4jTransform(new Pose2d(start, new Rotation2d())));
+                    SimManager.get().driveSimulation.setLinearVelocity(0, 0);
+                    SimManager.get().driveSimulation.setAngularVelocity(0);
                 }
             } else if (runStartTime != -1) {
                 // Check if any modules go out of the field
