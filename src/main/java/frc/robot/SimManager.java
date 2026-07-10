@@ -30,9 +30,11 @@ import org.photonvision.estimation.TargetModel;
 import org.photonvision.simulation.VisionSystemSim;
 import org.photonvision.simulation.VisionTargetSim;
 
+import java.io.IOException;
 import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -565,7 +567,21 @@ public class SimManager {
             waypointsPublisher.set(toPublish.toArray(Pose3d[]::new));
         }
 
+        private static void savePlayTime() {
+            if (runStartTime == -1)
+                return;
+
+            var runTime = Timer.getFPGATimestamp() - runStartTime;
+            try {
+                Files.write(Path.of("obstacle_courses", "test_play_time.csv"), (runTime + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
+            } catch (IOException ex) {
+                throw new RuntimeException(ex);
+            }
+        }
+
         private static void reset() {
+            savePlayTime();
+
             // Reset waypoints
             lastWaypoint = -1;
             nextWaypoint = getNextWaypoint();
@@ -586,9 +602,15 @@ public class SimManager {
         private static void stop(boolean success) {
             // Count time and reset timers
             if (success) {
-                var totalTime = Timer.getFPGATimestamp() - runStartTime;
-                System.out.println("Time: " + totalTime);
+                var runTime = Timer.getFPGATimestamp() - runStartTime;
+                System.out.println("Time: " + runTime);
+                try {
+                    Files.write(Path.of("obstacle_courses", "test_run_times.csv"), (runTime + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
+                } catch (IOException ex) {
+                    throw new RuntimeException(ex);
+                }
             }
+            savePlayTime();
             countdownStartTime = -1;
             runStartTime = -1;
 
