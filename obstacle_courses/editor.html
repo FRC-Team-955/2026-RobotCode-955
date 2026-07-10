@@ -210,8 +210,9 @@
       // data: (0,0)=bottom-right. screen: (0,0)=top-left.
       const u = unit();
       return {
-        x: ox() + u * (GRID - x),
-        y: oy() + u * (GRID - y),
+        // Swap X and Y to match WPILib
+        y: ox() + u * (GRID - x),
+        x: oy() + u * (GRID - y),
         u
       };
     }
@@ -578,8 +579,7 @@
     }
 
     function drawObstacle(o, idx) {
-      // Swap X and Y to match WPILib
-      const { x: cx, y: cy } = dataToScreen(o.y, o.x);
+      const { x: cx, y: cy } = dataToScreen(o.x, o.y);
       const u = unit();
 
       const isSelected = idx === selectedIndex;
@@ -587,7 +587,7 @@
       ctx.save();
       ctx.translate(cx, cy);
       const rot = Number(o.rotation) || 0;
-      # convert rotation from WPILib (+x = 0) to canvas (no clue)
+      // convert rotation from WPILib (+x = 0) to canvas (no clue)
       ctx.rotate(Math.PI / 2.0 - rot);
 
       if (o.type === 'rectangle') {
