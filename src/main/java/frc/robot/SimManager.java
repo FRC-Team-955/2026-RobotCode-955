@@ -565,7 +565,7 @@ public class SimManager {
             waypointsPublisher.set(toPublish.toArray(Pose3d[]::new));
         }
 
-        private void reset() {
+        private static void reset() {
             // Reset waypoints
             lastWaypoint = -1;
             nextWaypoint = getNextWaypoint();
@@ -581,6 +581,22 @@ public class SimManager {
             // Start countdown timer
             countdownStartTime = Timer.getFPGATimestamp();
             runStartTime = -1;
+        }
+
+        private static void stop(boolean success) {
+            // Count time and reset timers
+            if (success) {
+                var totalTime = Timer.getFPGATimestamp() - runStartTime;
+                System.out.println("Time: " + totalTime);
+            }
+            countdownStartTime = -1;
+            runStartTime = -1;
+
+            // Stop drivebase
+            DriverStationSim.setEnabled(false);
+            DriverStationSim.notifyNewData();
+            SimManager.get().driveSimulation.setLinearVelocity(0, 0);
+            SimManager.get().driveSimulation.setAngularVelocity(0);
         }
 
         @Override
@@ -615,6 +631,19 @@ public class SimManager {
                     else countdownPointsPublisher.set(new Pose3d[]{countdownOneLeft});
                 }
             } else if (runStartTime != -1) {
+                // Check if any modules go out of the field
+                for (int i = 0; i < SimManager.get().driveSimulation.getModules().length; i++) {
+                    var moduleTranslation = GeometryConvertor.toWpilibTranslation2d(SimManager.get().driveSimulation.getWorldPoint(GeometryConvertor.toDyn4jVector2(SimManager.get().driveSimulation.config.moduleTranslations[i])));
+                    if (
+                            moduleTranslation.getX() < 0 ||
+                                    moduleTranslation.getX() > fieldSize ||
+                                    moduleTranslation.getY() < 0 ||
+                                    moduleTranslation.getY() > fieldSize
+                    ) {
+                        stop(false);
+                    }
+                }
+
                 var robot = SimManager.get().driveSimulation.getSimulatedDriveTrainPose().getTranslation();
                 if (nextWaypoint != null) {
                     if (nextWaypoint.position.getDistance(robot) <= distanceForWaypointCompleted) {
@@ -626,18 +655,7 @@ public class SimManager {
                     // No more waypoints left
                     if (end.getDistance(robot) <= distanceForEndCompleted) {
                         // Done
-
-                        // Count time and reset timers
-                        var totalTime = Timer.getFPGATimestamp() - runStartTime;
-                        System.out.println("Time: " + totalTime);
-                        countdownStartTime = -1;
-                        runStartTime = -1;
-
-                        // Stop drivebase
-                        DriverStationSim.setEnabled(false);
-                        DriverStationSim.notifyNewData();
-                        SimManager.get().driveSimulation.setLinearVelocity(0, 0);
-                        SimManager.get().driveSimulation.setAngularVelocity(0);
+                        stop(true);
                     }
                 }
             }
