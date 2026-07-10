@@ -1,11 +1,11 @@
 package frc.robot;
 
+import com.google.gson.Gson;
 import edu.wpi.first.hal.AllianceStationID;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Pose3d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Translation2d;
+import edu.wpi.first.math.geometry.*;
 import edu.wpi.first.math.system.plant.DCMotor;
+import edu.wpi.first.networktables.NetworkTableInstance;
+import edu.wpi.first.networktables.StructArrayPublisher;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.simulation.DriverStationSim;
 import edu.wpi.first.wpilibj2.command.Commands;
@@ -13,6 +13,7 @@ import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
 import frc.lib.Util;
 import frc.robot.subsystems.drive.DriveConstants;
 import org.dyn4j.dynamics.Settings;
+import org.dyn4j.geometry.Geometry;
 import org.ironmaple.simulation.IntakeSimulation;
 import org.ironmaple.simulation.SimulatedArena;
 import org.ironmaple.simulation.drivesims.COTS;
@@ -20,10 +21,18 @@ import org.ironmaple.simulation.drivesims.SwerveDriveSimulation;
 import org.ironmaple.simulation.drivesims.configs.DriveTrainSimulationConfig;
 import org.ironmaple.simulation.drivesims.configs.SwerveModuleSimulationConfig;
 import org.ironmaple.simulation.seasonspecific.rebuilt2026.RebuiltFuelOnField;
+import org.ironmaple.utils.mathutils.GeometryConvertor;
 import org.littletonrobotics.junction.Logger;
 import org.photonvision.estimation.TargetModel;
 import org.photonvision.simulation.VisionSystemSim;
 import org.photonvision.simulation.VisionTargetSim;
+
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 import static edu.wpi.first.units.Units.*;
 import static frc.robot.FieldConstants.aprilTagLayout;
@@ -204,7 +213,7 @@ public class SimManager {
         }
     }
 
-    public static class CustomArena extends SimulatedArena {
+    public static class CustomRebuiltArena extends SimulatedArena {
         protected boolean isInEfficiencyMode = true;
 
         protected static Translation2d centerPieceBottomRightCorner = new Translation2d(7.35737, 1.724406);
@@ -297,10 +306,10 @@ public class SimManager {
          * <h2>Creates an Arena for the 2026 FRC game rebuilt </h2>
          *
          * <p>This will create an Arena with the ramp areas marked as inaccessible. If you would like to change that use
-         * {@link #CustomArena(boolean)}. Additionally due to performance issues the arena will not spawn all fuel by
+         * {@link #CustomRebuiltArena(boolean)}. Additionally due to performance issues the arena will not spawn all fuel by
          * default. If you would like to change this use {@link #setEfficiencyMode(boolean)}
          */
-        public CustomArena() {
+        public CustomRebuiltArena() {
             this(true);
         }
 
@@ -316,7 +325,7 @@ public class SimManager {
          *
          * @param AddRampCollider Whether or not the ramps should be added as colliders.
          */
-        public CustomArena(boolean AddRampCollider) {
+        public CustomRebuiltArena(boolean AddRampCollider) {
             super(new RebuiltFieldObstaclesMap(AddRampCollider));
 
             Settings settings = physicsWorld.getSettings();
@@ -397,6 +406,100 @@ public class SimManager {
          */
         public boolean getEfficiencyMode() {
             return isInEfficiencyMode;
+        }
+    }
+
+
+    public static class ObstacleCourseArena extends SimulatedArena {
+        private static final double fieldSize = 10.0;
+
+        public static final class ObstacleCourseObstaclesMap extends FieldMap {
+            public ObstacleCourseObstaclesMap() {
+                try {
+                    Gson gson = new Gson();
+
+                    try (Reader reader = Files.newBufferedReader(Path.of("obstacle_courses", "test.obstaclemap"))) {
+                        var data = gson.fromJson(reader, Map[].class);
+                        for (var entry : data) {
+                            var x = (double) entry.get("x");
+                            var y = (double) entry.get("y");
+                            switch ((String) entry.get("type")) {
+                                case "start" -> {
+
+                                }
+                                case "end" -> {
+
+                                }
+                                case "waypoint" -> {
+                                    var index = Math.round((double) entry.get("index"));
+                                }
+                                case "rectangle" -> {
+                                    var width = (double) entry.get("width");
+                                    var height = (double) entry.get("height");
+                                    var rotation = (double) entry.get("rotation");
+
+                                    super.addCustomObstacle(Geometry.createRectangle(width, height), new Pose2d(x, y, Rotation2d.fromRadians(rotation)));
+                                }
+                                case "ellipse" -> {
+                                    var width = (double) entry.get("width");
+                                    var height = (double) entry.get("height");
+                                    var rotation = (double) entry.get("rotation");
+
+                                    super.addCustomObstacle(Geometry.createEllipse(width, height), new Pose2d(x, y, Rotation2d.fromRadians(rotation)));
+                                }
+                                default -> throw new Exception("Unknown type: " + entry.get("type"));
+                            }
+                        }
+                    }
+                } catch (Exception ex) {
+                    throw new RuntimeException(ex);
+                }
+            }
+        }
+
+        private static final StructArrayPublisher<Pose3d> testPointsPublisher = NetworkTableInstance.getDefault()
+                .getStructArrayTopic("/AdvantageKit/RealOutputs/FieldSimulation/TestPoints", Pose3d.struct)
+                .publish();
+
+        public ObstacleCourseArena() {
+            super(new ObstacleCourseObstaclesMap());
+
+            Settings settings = physicsWorld.getSettings();
+
+            // settings.setVelocityConstraintSolverIterations(3);
+            // settings.setPositionConstraintSolverIterations(2);
+            settings.setMinimumAtRestTime(0.02);
+
+            physicsWorld.setSettings(settings);
+
+            final double testPointSpacing = 0.1;
+            List<Pose3d> testPoints = new ArrayList<>();
+            for (double x = 0.0; x <= fieldSize; x += testPointSpacing) {
+                for (double y = 0.0; y <= fieldSize; y += testPointSpacing) {
+                    for (var body : this.physicsWorld.getBodies()) {
+                        var bodyPose = GeometryConvertor.toWpilibPose2d(body.getTransform());
+                        var testPoint = new Translation2d(
+                                x - bodyPose.getX(),
+                                y - bodyPose.getY()
+                        ).rotateBy(bodyPose.getRotation().unaryMinus());
+                        for (var fixture : body.getFixtures()) {
+                            if (fixture.getShape().contains(GeometryConvertor.toDyn4jVector2(testPoint))) {
+                                testPoints.add(new Pose3d(x, y, 0, new Rotation3d(0.0, -Math.PI / 2.0, 0.0)));
+                            }
+                        }
+                    }
+                }
+            }
+            testPointsPublisher.set(testPoints.toArray(Pose3d[]::new));
+        }
+
+        @Override
+        public void placeGamePiecesOnField() {
+        }
+
+        @Override
+        public void simulationSubTick(int tickNum) {
+            super.simulationSubTick(tickNum);
         }
     }
 }

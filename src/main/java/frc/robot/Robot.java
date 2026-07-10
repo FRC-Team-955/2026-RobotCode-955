@@ -63,7 +63,8 @@ public class Robot extends LoggedRobot {
             // Setup arena BEFORE any of our robot code tries to use it
             // Otherwise, literally everything in maple-sim breaks
             //SimulatedArena.overrideInstance(new Arena2026Rebuilt(false));
-            SimulatedArena.overrideInstance(new SimManager.CustomArena(false));
+            //SimulatedArena.overrideInstance(new SimManager.CustomRebuiltArena(false));
+            SimulatedArena.overrideInstance(new SimManager.ObstacleCourseArena());
         }
 
         AutoLogOutputManager.addPackage("frc");
