@@ -43,7 +43,6 @@ public class RobotContainer {
     public final AutoManager autoManager = AutoManager.get();
     public final HubShiftTracker hubShiftTracker = HubShiftTracker.get();
     public final EnergyLogger energyLogger = EnergyLogger.get();
-
     /* Subsystems */
     public final Drive drive = Drive.get();
     public final AprilTagVision aprilTagVision = AprilTagVision.get();
@@ -83,7 +82,6 @@ public class RobotContainer {
     private void configureBindings() {
         controller.y().onTrue(robotState.resetRotation());
         controller.a().onTrue(Commands.runOnce(() -> shootingKinematics.storePassingPose(robotState.getPose())));
-
         Trigger shoot = controller.leftTrigger();
         Trigger shootForce = controller.leftBumper();
         Trigger anyShoot = shoot.or(shootForce);
@@ -100,6 +98,10 @@ public class RobotContainer {
                         drive.joystickDrive().withHeadingOverride(() -> OptionalDouble.of(controller.getDriveLinearDirection().getRadians()))
                 ));
 
+        controller.povUp().onTrue(Commands.runOnce(()
+                -> shootingKinematics.setManualSetpoint(shootingKinematics.getManualSetpoint() + Math.toRadians(20.0))));
+        controller.povDown().onTrue(Commands.runOnce(()
+                -> shootingKinematics.setManualSetpoint(shootingKinematics.getManualSetpoint() - Math.toRadians(20.0))));
         shoot.whileTrue(Commands.parallel(
                 drive.joystickDrive().withAiming(),
                 superstructure.setGoal(Superstructure.Goal.SHOOT)
@@ -108,16 +110,17 @@ public class RobotContainer {
                 drive.joystickDrive().withAiming(),
                 superstructure.setGoal(Superstructure.Goal.SHOOT_FORCE)
         ));
-        controller.b()
-                .and(shootingKinematics::hasStoredPassingPose)
-                .whileTrue(Commands.parallel(
-                        Commands.startEnd(
-                                () -> shootingKinematics.setStoredPassingPoseActive(true),
-                                () -> shootingKinematics.setStoredPassingPoseActive(false)
-                        ),
-                        drive.joystickDrive().withAiming(),
-                        superstructure.setGoal(Superstructure.Goal.SHOOT)
-                ));
+        controller.b().whileTrue(superstructure.setGoal(Superstructure.Goal.SHOOT_MANUAL));
+        //controller.b()
+        //        .and(shootingKinematics::hasStoredPassingPose)
+        //        .whileTrue(Commands.parallel(
+        //                Commands.startEnd(
+        //                        () -> shootingKinematics.setStoredPassingPoseActive(true),
+        //                        () -> shootingKinematics.setStoredPassingPoseActive(false)
+        //                ),
+        //                drive.joystickDrive().withAiming(),
+        //                superstructure.setGoal(Superstructure.Goal.SHOOT)
+        //        ));
         controller.start().whileTrue(superstructure.setGoal(Superstructure.Goal.SHOOT_DEBUG));
 
         controller.x()

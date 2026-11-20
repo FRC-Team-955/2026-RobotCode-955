@@ -64,6 +64,7 @@ public class Superstructure extends CommandBasedSubsystem {
         EJECT,
         HOME_HOOD,
         HOME_HOOD_FINALIZE,
+        SHOOT_MANUAL
     }
 
     @Getter
@@ -123,7 +124,7 @@ public class Superstructure extends CommandBasedSubsystem {
     public void periodicAfterCommands() {
         Logger.recordOutput("Superstructure/Goal", goal);
 
-        if (goal != Goal.SHOOT && goal != Goal.SHOOT_FORCE && goal != Goal.SHOOT_DEBUG) {
+        if (goal != Goal.SHOOT && goal != Goal.SHOOT_FORCE && goal != Goal.SHOOT_DEBUG && goal != Goal.SHOOT_MANUAL) {
             lastStartedShot = Timer.getTimestamp();
         }
 
@@ -132,18 +133,20 @@ public class Superstructure extends CommandBasedSubsystem {
                 flywheel.setGoal(Flywheel.Goal.IDLE);
                 feeder.setGoal(Feeder.Goal.IDLE);
                 spindexer.setGoal(Spindexer.Goal.AGITATE);
-                turret.setGoal(Turret.Goal.AIM_AT_CLOSEST_HUB);
+                turret.setGoal(Turret.Goal.MANUAL_AIM);
                 switch (goal) {
                     case HOME_HOOD -> hood.setGoal(Hood.Goal.HOME);
                     case HOME_HOOD_FINALIZE -> hood.setGoal(Hood.Goal.HOME_FINALIZE);
                     default -> hood.setGoal(Hood.Goal.STOW);
                 }
             }
-            case SHOOT, SHOOT_FORCE, SHOOT_DEBUG -> {
+            case SHOOT, SHOOT_FORCE, SHOOT_DEBUG, SHOOT_MANUAL -> {
                 flywheel.setGoal(
-                        goal == Goal.SHOOT_DEBUG
+                        (goal == Goal.SHOOT_MANUAL)
+                                ? Flywheel.Goal.SHOOT_MANUAL
+                                : (goal == Goal.SHOOT_DEBUG
                                 ? Flywheel.Goal.SHOOT_DEBUG
-                                : Flywheel.Goal.SHOOT
+                                : Flywheel.Goal.SHOOT)
                 );
                 hood.setGoal(
                         goal == Goal.SHOOT_DEBUG
@@ -151,9 +154,11 @@ public class Superstructure extends CommandBasedSubsystem {
                                 : Hood.Goal.SHOOT
                 );
                 turret.setGoal(
-                        goal == Goal.SHOOT_DEBUG
+                        (goal == Goal.SHOOT_MANUAL)
+                                ? Turret.Goal.MANUAL_AIM
+                                : (goal == Goal.SHOOT_DEBUG
                                 ? Turret.Goal.SHOOT_DEBUG
-                                : Turret.Goal.SHOOT
+                                : Turret.Goal.SHOOT)
                 );
 
                 boolean needsToCommitToShot = Timer.getTimestamp() - lastStartedShot < commitToShotTimeSeconds.get();
@@ -185,7 +190,7 @@ public class Superstructure extends CommandBasedSubsystem {
                 feeder.setGoal(Feeder.Goal.EJECT);
                 spindexer.setGoal(Spindexer.Goal.EJECT_ALTERNATE);
                 hood.setGoal(Hood.Goal.STOW);
-                turret.setGoal(Turret.Goal.AIM_AT_CLOSEST_HUB);
+                turret.setGoal(Turret.Goal.MANUAL_AIM);
             }
         }
 

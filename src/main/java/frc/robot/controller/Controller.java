@@ -203,6 +203,14 @@ public class Controller implements Periodic {
         return io.start().or(secondaryIo.start());
     }
 
+    public Trigger povUp() {
+        return io.povUp().or(primaryDisconnected().and(secondaryIo.povUp()));
+    }
+
+    public Trigger povDown() {
+        return io.povDown().or(primaryDisconnected().and(secondaryIo.povUp()));
+    }
+
     public Trigger leftBumper() {
         return io.leftBumper().or(primaryDisconnected().and(secondaryIo.leftBumper()));
     }

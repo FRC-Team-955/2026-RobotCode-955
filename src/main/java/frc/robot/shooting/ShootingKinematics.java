@@ -62,6 +62,7 @@ public class ShootingKinematics implements Periodic {
             new Rotation3d()
     );
 
+    public static double manualSetpoint = 0.0;
     private static final RobotState robotState = RobotState.get();
     private static final OperatorDashboard operatorDashboard = OperatorDashboard.get();
     private static final HubShiftTracker hubShiftTracker = HubShiftTracker.get();
@@ -394,6 +395,15 @@ public class ShootingKinematics implements Periodic {
     public void storePassingPose(Pose2d pose) {
         storedPassingPose = pose;
         Logger.recordOutput("ShootingKinematics/StoredPassingPose", pose);
+    }
+
+    public void setManualSetpoint(double setpoint) {
+        manualSetpoint = setpoint;
+        Logger.recordOutput("ShootingKinematics/ManualSetpoint", setpoint);
+    }
+
+    public double getManualSetpoint() {
+        return manualSetpoint;
     }
 
     public boolean hasStoredPassingPose() {

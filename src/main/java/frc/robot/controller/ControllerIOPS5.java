@@ -50,6 +50,16 @@ public class ControllerIOPS5 extends ControllerIO {
     }
 
     @Override
+    public Trigger povUp() {
+        return controller.povUp();
+    }
+
+    @Override
+    public Trigger povDown() {
+        return controller.povDown();
+    }
+
+    @Override
     public Trigger x() {
         return controller.square();
     }

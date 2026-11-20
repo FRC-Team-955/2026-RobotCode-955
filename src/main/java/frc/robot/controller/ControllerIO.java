@@ -23,6 +23,10 @@ public abstract class ControllerIO {
 
     public abstract Trigger y();
 
+    public abstract Trigger povUp();
+
+    public abstract Trigger povDown();
+
     public abstract Trigger start();
 
     public abstract Trigger leftTrigger();

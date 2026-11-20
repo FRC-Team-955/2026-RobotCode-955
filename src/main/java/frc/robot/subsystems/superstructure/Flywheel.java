@@ -82,6 +82,7 @@ public class Flywheel implements Periodic {
         IDLE(() -> 0),
         SHOOT(() -> shootingKinematics.getShootingParameters().velocityRPM()),
         SHOOT_DEBUG(() -> 450.0),
+        SHOOT_MANUAL(() -> 300.0),
         EJECT(ejectRPM::get),
         ;
 
