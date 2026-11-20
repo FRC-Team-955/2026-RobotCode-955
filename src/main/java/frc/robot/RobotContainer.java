@@ -82,6 +82,7 @@ public class RobotContainer {
      */
     private void configureBindings() {
         controller.y().onTrue(robotState.resetRotation());
+        controller.a().onTrue(Commands.runOnce(() -> shootingKinematics.storePassingPose(robotState.getPose())));
 
         Trigger shoot = controller.leftTrigger();
         Trigger shootForce = controller.leftBumper();
@@ -107,6 +108,16 @@ public class RobotContainer {
                 drive.joystickDrive().withAiming(),
                 superstructure.setGoal(Superstructure.Goal.SHOOT_FORCE)
         ));
+        controller.b()
+                .and(shootingKinematics::hasStoredPassingPose)
+                .whileTrue(Commands.parallel(
+                        Commands.startEnd(
+                                () -> shootingKinematics.setStoredPassingPoseActive(true),
+                                () -> shootingKinematics.setStoredPassingPoseActive(false)
+                        ),
+                        drive.joystickDrive().withAiming(),
+                        superstructure.setGoal(Superstructure.Goal.SHOOT)
+                ));
         controller.start().whileTrue(superstructure.setGoal(Superstructure.Goal.SHOOT_DEBUG));
 
         controller.x()
