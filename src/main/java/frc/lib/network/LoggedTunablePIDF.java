@@ -81,13 +81,13 @@ public class LoggedTunablePIDF {
     }
 
     public void applySpark(ClosedLoopConfig config, ClosedLoopSlot slot) {
-        // Encoder conversion factors already provide mechanism radians and rad/sec.
-        // Spark PID uses duty cycle and milliseconds; this library uses volts and seconds.
-        // CtrlSparkMaxConfig enables 12 V voltage compensation.
-        // https://docs.revrobotics.com/revlib/spark/closed-loop/units
-        if (kP != null) config.p(kP.get() / 12, slot);
-        if (kI != null) config.i(kI.get() / 12000, slot);
-        if (kD != null) config.d(kD.get() * 1000 / 12, slot);
+        // We do spark unit conversions on controller so no need for unit conversions
+        // NOTE: Spark P/I/D are therefore in duty cycle (and ms for I/D), not volts.
+        // Existing hand-tuned Spark gains rely on this. Autotuned volt gains are converted
+        // in MechanismAutoTuner before they reach here.
+        if (kP != null) config.p(kP.get(), slot);
+        if (kI != null) config.i(kI.get(), slot);
+        if (kD != null) config.d(kD.get(), slot);
         if (kS != null) config.feedForward.kS(kS.get(), slot);
         if (kV != null) config.feedForward.kV(kV.get(), slot);
         if (kA != null) config.feedForward.kA(kA.get(), slot);

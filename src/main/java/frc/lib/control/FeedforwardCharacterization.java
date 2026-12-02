@@ -112,10 +112,14 @@ public final class FeedforwardCharacterization {
             gains[i] = matrix[i][n] / scale[i];
             if (!Double.isFinite(gains[i])) throw new IllegalStateException("Non-finite fitted coefficient");
         }
-        if (gains[0] < -0.05 || gains[1] <= 0 || gains[2] <= 0) {
-            throw new IllegalStateException("Nonphysical fit: check sensor sign and voltage/sample timing");
+        // kV <= 0 means a sign/timing error. kS and kA can legitimately fit slightly negative
+        // when the true value is ~0 (low friction; high-reduction mechanisms have tiny kA),
+        // so clamp small negatives to zero and let the RMS below judge the clamped model.
+        if (gains[1] <= 0 || gains[0] < -0.1 || gains[2] < -0.1) {
+            throw new IllegalStateException("Nonphysical fit (kS=" + gains[0] + " kV=" + gains[1] + " kA=" + gains[2] + "): check sensor sign and voltage/sample timing");
         }
         gains[0] = Math.max(0, gains[0]);
+        gains[2] = Math.max(0, gains[2]);
         double squaredError = 0;
         for (Sample s : samples) {
             double predicted = 0;

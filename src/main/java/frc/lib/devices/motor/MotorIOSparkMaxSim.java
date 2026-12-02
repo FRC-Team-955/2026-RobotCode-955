@@ -34,6 +34,20 @@ public class MotorIOSparkMaxSim extends MotorIOSparkMax {
     }
 
     @Override
+    public void setPositionRequest(double setpointRad, double arbitraryFeedforwardVolts) {
+        // REVLib sim evaluates kCos as cos(position * kCosRatio), treating the result as radians.
+        // REV docs say kCosRatio converts to mechanism *rotations* (so real firmware is assumed to
+        // apply 2π). Correct the sim so it matches: measured on the Hood sim, the uncorrected
+        // term over-compensates gravity by kG*(cos(pos/2π) - cos(pos)), ~0.6° high at 38°.
+        var ff = spark.configAccessor.closedLoop.feedForward;
+        double kCos = ff.getkCos(ClosedLoopSlot.kSlot0);
+        double scaled = spark.getEncoder().getPosition() * ff.getkCosRatio(ClosedLoopSlot.kSlot0);
+        double fix = kCos * (Math.cos(2 * Math.PI * scaled) - Math.cos(scaled));
+
+        super.setPositionRequest(setpointRad, arbitraryFeedforwardVolts + fix);
+    }
+
+    @Override
     public void setVelocityRequest(double setpointRadPerSec, double arbitraryFeedforwardVolts) {
         // REVLib doesn't include kV when simulating. This is a bug with REVLib.
         // To work around the bug, just calculate the kV term ourselves.

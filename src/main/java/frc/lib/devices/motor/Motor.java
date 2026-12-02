@@ -100,6 +100,11 @@ public class Motor extends Device<MotorIO, MotorIOInputsAutoLogged> {
         energyLogger.reportPowerUsage(name, isConnected() ? getAppliedVolts() * getSupplyCurrentAmps() : 0.0);
     }
 
+    /** Spark slots take raw duty-cycle P/I/D (see LoggedTunablePIDF.applySpark); Talons take volts. */
+    public boolean usesSparkDutyCycleGains() {
+        return io instanceof MotorIOSparkMax;
+    }
+
     @Override
     public boolean isConnected() {
         return inputs.connected;
