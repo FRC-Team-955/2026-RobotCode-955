@@ -180,17 +180,40 @@ public class Motor extends Device<MotorIO, MotorIOInputsAutoLogged> {
         }
     }
 
+    /** Profile/lookahead position target with explicit velocity and acceleration feedforward. */
+    public void setPositionRequest(double setpointRad, double velocityRadPerSec, double accelerationRadPerSecSquared) {
+        if (!emergencyStopped) {
+            io.setPositionRequest(setpointRad, positionGains != null
+                    ? positionGains.calculateDynamicFeedforward(velocityRadPerSec, accelerationRadPerSecSquared) : 0);
+        }
+    }
+
     public void setVelocityRequest(double setpointRadPerSec) {
         if (!emergencyStopped) {
             io.setVelocityRequest(setpointRadPerSec, 0.0);
         }
     }
 
+    /** Velocity slot supplies S/V/G; arbitrary feedforward adds A once. */
+    public void setVelocityRequest(double setpointRadPerSec, double accelerationRadPerSecSquared) {
+        if (!emergencyStopped) {
+            io.setVelocityRequest(setpointRadPerSec,
+                    velocityGains != null ? velocityGains.calculateAccelerationFeedforward(accelerationRadPerSecSquared) : 0);
+        }
+    }
+
     public void setMotionProfileRequest(double positionSetpointRad, double velocitySetpointRadPerSec) {
+        setMotionProfileRequest(positionSetpointRad, velocitySetpointRadPerSec, 0);
+    }
+
+    public void setMotionProfileRequest(double positionSetpointRad, double velocitySetpointRadPerSec,
+                                        double accelerationSetpointRadPerSecSquared) {
         if (!emergencyStopped) {
             io.setVelocityRequest(
                     velocitySetpointRadPerSec,
                     positionController.calculate(getPositionRad(), positionSetpointRad)
+                            + (velocityGains != null
+                            ? velocityGains.calculateAccelerationFeedforward(accelerationSetpointRadPerSecSquared) : 0)
             );
         }
     }

@@ -24,6 +24,7 @@ public class MotorIOSparkMax extends MotorIO {
     protected final SparkMax spark;
     private final RelativeEncoder encoder;
     private final SparkMaxConfig config;
+    private LoggedTunablePIDF velocityGains;
 
     // Closed loop controllers
     private final SparkClosedLoopController controller;
@@ -86,7 +87,9 @@ public class MotorIOSparkMax extends MotorIO {
                 setpointRadPerSec,
                 SparkBase.ControlType.kVelocity,
                 velocitySlot,
-                arbitraryFeedforwardVolts,
+                // REV only applies kG/kCos in position modes. Add gravity explicitly here.
+                arbitraryFeedforwardVolts + (velocityGains != null
+                        ? velocityGains.calculateGravityFeedforward(encoder.getPosition()) : 0),
                 SparkClosedLoopController.ArbFFUnits.kVoltage
         );
     }
@@ -118,6 +121,7 @@ public class MotorIOSparkMax extends MotorIO {
 
     @Override
     public void setVelocityGains(LoggedTunablePIDF newGains) {
+        velocityGains = newGains;
         var newConfig = new SparkMaxConfig();
         newGains.applySpark(newConfig.closedLoop, velocitySlot);
         tryUntilOkAsync(5, () -> spark.configure(

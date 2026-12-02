@@ -81,10 +81,13 @@ public class LoggedTunablePIDF {
     }
 
     public void applySpark(ClosedLoopConfig config, ClosedLoopSlot slot) {
-        // We do spark unit conversions on controller so no need for unit conversions
-        if (kP != null) config.p(kP.get(), slot);
-        if (kI != null) config.i(kI.get(), slot);
-        if (kD != null) config.d(kD.get(), slot);
+        // Encoder conversion factors already provide mechanism radians and rad/sec.
+        // Spark PID uses duty cycle and milliseconds; this library uses volts and seconds.
+        // CtrlSparkMaxConfig enables 12 V voltage compensation.
+        // https://docs.revrobotics.com/revlib/spark/closed-loop/units
+        if (kP != null) config.p(kP.get() / 12, slot);
+        if (kI != null) config.i(kI.get() / 12000, slot);
+        if (kD != null) config.d(kD.get() * 1000 / 12, slot);
         if (kS != null) config.feedForward.kS(kS.get(), slot);
         if (kV != null) config.feedForward.kV(kV.get(), slot);
         if (kA != null) config.feedForward.kA(kA.get(), slot);
@@ -151,6 +154,21 @@ public class LoggedTunablePIDF {
                 this.kI != null ? this.kI.get() : 0.0,
                 this.kD != null ? this.kD.get() : 0.0
         );
+    }
+
+    /** Dynamic feedforward only; static friction and gravity are supplied by the motor slot. */
+    public double calculateDynamicFeedforward(double velocityRadPerSec, double accelerationRadPerSecSquared) {
+        return (kV != null ? kV.get() * velocityRadPerSec : 0)
+                + calculateAccelerationFeedforward(accelerationRadPerSecSquared);
+    }
+
+    public double calculateAccelerationFeedforward(double accelerationRadPerSecSquared) {
+        return kA != null ? kA.get() * accelerationRadPerSecSquared : 0;
+    }
+
+    public double calculateGravityFeedforward(double positionRad) {
+        if (kG == null || gravityType == null) return 0;
+        return kG.get() * (gravityType == GravityTypeValue.Arm_Cosine ? Math.cos(positionRad) : 1);
     }
 
     public PIDController toPID() {

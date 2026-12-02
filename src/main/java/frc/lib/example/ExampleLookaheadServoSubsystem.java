@@ -11,6 +11,10 @@ import frc.lib.Util;
 import frc.lib.devices.motor.CtrlSparkMaxConfig;
 import frc.lib.devices.motor.MechanismSim;
 import frc.lib.devices.motor.Motor;
+import frc.lib.devices.motor.MotorAutoTuneSession;
+import frc.lib.control.MechanismAutoTuner;
+import frc.lib.control.MechanismAutoTuner.SubsystemType;
+import frc.lib.control.FeedforwardCharacterization.GravityModel;
 import frc.lib.network.LoggedTunableNumber;
 import frc.lib.network.LoggedTunablePIDF;
 import frc.lib.subsystem.Periodic;
@@ -65,6 +69,9 @@ public class ExampleLookaheadServoSubsystem implements Periodic {
                         .withP(10.0);
             });
 
+    private final MotorAutoTuneSession autoTuneSession = new MotorAutoTuneSession(
+            motor, SubsystemType.LOOKAHEAD_SERVO, GravityModel.ARM_COSINE);
+
     @RequiredArgsConstructor
     public enum Goal {
         STOW(() -> maxPositionRad),
@@ -113,6 +120,8 @@ public class ExampleLookaheadServoSubsystem implements Periodic {
 
     @Override
     public void periodicAfterCommands() {
+        if (autoTuneSession.isActive()) return;
+
         Logger.recordOutput("ExampleLookaheadServoSubsystem/Goal", goal);
         if (DriverStation.isDisabled() || motor.isEmergencyStopped()) {
             motor.setVoltageRequest(0.0);
@@ -140,16 +149,34 @@ public class ExampleLookaheadServoSubsystem implements Periodic {
             goalState = profile.calculate(Constants.loopPeriod, goalState, wantedState);
             Logger.recordOutput("ExampleLookaheadServoSubsystem/ProfileSetpointRad", goalState.position);
 
+            double previousVelocity = lookaheadState.velocity;
             lookaheadState = profile.calculate(Constants.loopPeriod, lookaheadState, wantedState);
             Logger.recordOutput("ExampleLookaheadServoSubsystem/LookaheadSetpointRad", lookaheadState.position);
 
-            motor.setPositionRequest(lookaheadState.position);
+            motor.setPositionRequest(lookaheadState.position, lookaheadState.velocity,
+                    (lookaheadState.velocity - previousVelocity) / Constants.loopPeriod);
         }
     }
 
     @AutoLogOutput(key = "ExampleLookaheadServoSubsystem/AtGoal")
     public boolean atGoal() {
         return Math.abs(motor.getPositionRad() - goal.setpointRad.getAsDouble()) <= positionToleranceRad;
+    }
+
+    /** Schedule this command with a mechanism-specific voltage, travel and speed envelope. */
+    public Command autoTune(MechanismAutoTuner.Config config) {
+        if (config.minPositionRad() < minPositionRad || config.maxPositionRad() > maxPositionRad) {
+            throw new IllegalArgumentException("Autotune travel must be inside the servo limits");
+        }
+        return autoTuneSession.command(config, () -> !operatorDashboard.coastOverride.get());
+    }
+
+    public java.util.Optional<MechanismAutoTuner.Result> getAutoTuneResult() {
+        return autoTuneSession.getResult();
+    }
+
+    public void applyAutoTuneResult(String freshTunableName) {
+        autoTuneSession.applyResult(freshTunableName);
     }
 
     public Command waitUntilAtGoal() {

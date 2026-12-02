@@ -22,6 +22,7 @@ import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import frc.lib.LoggedTracer;
+import frc.lib.example.PIDAutoTuneSimulation;
 import frc.lib.subsystem.Periodic;
 import org.ironmaple.simulation.SimulatedArena;
 import org.littletonrobotics.junction.AutoLogOutputManager;
@@ -46,6 +47,7 @@ public class Robot extends LoggedRobot {
     private Command autonomousCommand;
     private double autonomousStart;
     private Command testCommand;
+    private final PIDAutoTuneSimulation pidAutoTuneSimulation;
 
     private static List<Periodic> periodics;
 
@@ -109,6 +111,7 @@ public class Robot extends LoggedRobot {
 
         // Start AdvantageKit logger
         Logger.start();
+        pidAutoTuneSimulation = BuildConstants.isSim ? new PIDAutoTuneSimulation() : null;
 
         try {
             // Give some time for the log receiver to start so that printlns from constructors are caught
@@ -203,6 +206,7 @@ public class Robot extends LoggedRobot {
 
         if (BuildConstants.isSim) {
             SimManager.get().periodicBeforeNormalCode();
+            pidAutoTuneSimulation.periodic();
             LoggedTracer.record("Simulation");
         }
 
