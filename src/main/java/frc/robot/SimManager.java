@@ -15,6 +15,7 @@ import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
 import frc.lib.Util;
 import frc.robot.controller.Controller;
 import frc.robot.subsystems.drive.DriveConstants;
+import org.dyn4j.dynamics.Body;
 import org.dyn4j.dynamics.Settings;
 import org.dyn4j.geometry.Geometry;
 import org.ironmaple.simulation.IntakeSimulation;
@@ -417,13 +418,6 @@ public class SimManager {
     public static class ObstacleCourseArena extends SimulatedArena {
         private static final double fieldSize = 10.0;
 
-        private static final ObstacleCourse course = new ObstacleCourse(System.getenv("COURSE_NAME"));
-
-        private static long lastWaypoint = -1;
-        private static Waypoint nextWaypoint = null;
-        private static double countdownStartTime = -1;
-        private static double runStartTime = -1;
-
         public static final class ObstacleCourseObstaclesMap extends FieldMap {
             public ObstacleCourseObstaclesMap() {
                 for (final var rectangle : course.rectangles) {
@@ -434,22 +428,6 @@ public class SimManager {
                 }
             }
         }
-
-        private static final StructArrayPublisher<Pose3d> testPointsPublisher = NetworkTableInstance.getDefault()
-                .getStructArrayTopic("/AdvantageKit/RealOutputs/FieldSimulation/TestPoints", Pose3d.struct)
-                .publish();
-        private static final StructArrayPublisher<Pose3d> countdownPointsPublisher = NetworkTableInstance.getDefault()
-                .getStructArrayTopic("/AdvantageKit/RealOutputs/FieldSimulation/CountdownPoints", Pose3d.struct)
-                .publish();
-        private static final StructArrayPublisher<Pose3d> waypointsPublisher = NetworkTableInstance.getDefault()
-                .getStructArrayTopic("/AdvantageKit/RealOutputs/FieldSimulation/Waypoints", Pose3d.struct)
-                .publish();
-        private static final StructPublisher<Pose3d> startPublisher = NetworkTableInstance.getDefault()
-                .getStructTopic("/AdvantageKit/RealOutputs/FieldSimulation/Start", Pose3d.struct)
-                .publish();
-        private static final StructPublisher<Pose3d> endPublisher = NetworkTableInstance.getDefault()
-                .getStructTopic("/AdvantageKit/RealOutputs/FieldSimulation/End", Pose3d.struct)
-                .publish();
 
         public ObstacleCourseArena() {
             super(new ObstacleCourseObstaclesMap());
@@ -462,195 +440,17 @@ public class SimManager {
 
             physicsWorld.setSettings(settings);
 
-            List<Pose3d> testPoints = new ArrayList<>();
-
-            // Top and bottom edges
-            final double edgePointSpacing = 0.5;
-            for (double y = 0.0; y <= fieldSize; y += edgePointSpacing) {
-                testPoints.add(testPoint(0, y));
-                testPoints.add(testPoint(fieldSize, y));
-            }
-            // Side edges
-            for (double x = edgePointSpacing; x < fieldSize; x += edgePointSpacing) {
-                testPoints.add(testPoint(x, 0));
-                testPoints.add(testPoint(x, fieldSize));
-            }
-
-            // Scan for obstacles
-            final double obstaclePointSpacing = 0.1;
-            for (double x = 0.0; x <= fieldSize; x += obstaclePointSpacing) {
-                for (double y = 0.0; y <= fieldSize; y += obstaclePointSpacing) {
-                    for (var body : this.physicsWorld.getBodies()) {
-                        var bodyPose = GeometryConvertor.toWpilibPose2d(body.getTransform());
-                        var testPoint = new Translation2d(
-                                x - bodyPose.getX(),
-                                y - bodyPose.getY()
-                        ).rotateBy(bodyPose.getRotation().unaryMinus());
-                        for (var fixture : body.getFixtures()) {
-                            if (fixture.getShape().contains(GeometryConvertor.toDyn4jVector2(testPoint))) {
-                                testPoints.add(testPoint(x, y));
-                            }
-                        }
-                    }
-                }
-            }
-            testPointsPublisher.set(testPoints.toArray(Pose3d[]::new));
-            countdownPointsPublisher.set(new Pose3d[0]);
-            waypointsPublisher.set(new Pose3d[0]);
-            startPublisher.set(marker(course.start));
-            endPublisher.set(marker(course.end));
-        }
-
-        private static Pose3d testPoint(double x, double y) {
-            return new Pose3d(x, y, 0, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
-        }
-
-        private static Pose3d marker(Translation2d t) {
-            return new Pose3d(t.getX(), t.getY(), 0, new Rotation3d(0.0, Math.PI / 2.0, 0.0));
-        }
-
-        private static Waypoint getNextWaypoint() {
-            Waypoint lowestWaypoint = null;
-            for (var waypoint : course.waypoints) {
-                if (
-                        (lowestWaypoint == null || waypoint.index < lowestWaypoint.index)
-                                && waypoint.index > lastWaypoint
-                ) {
-                    lowestWaypoint = waypoint;
-                }
-            }
-            return lowestWaypoint;
-        }
-
-        private static void updatePublishedWaypoints() {
-            List<Pose3d> toPublish = new ArrayList<>();
-            for (var waypoint : course.waypoints) {
-                if (waypoint.index > lastWaypoint) {
-                    toPublish.add(marker(waypoint.position));
-                }
-            }
-            waypointsPublisher.set(toPublish.toArray(Pose3d[]::new));
-        }
-
-        private static void savePlayTime() {
-            if (runStartTime == -1)
-                return;
-
-            var runTime = Timer.getFPGATimestamp() - runStartTime;
-            try {
-                Files.write(Path.of("obstacle_courses", course.name + "_play_time.csv"), (runTime + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
-            } catch (IOException ex) {
-                throw new RuntimeException(ex);
-            }
-        }
-
-        private static void reset() {
-            savePlayTime();
-
-            // Reset waypoints
-            lastWaypoint = -1;
-            nextWaypoint = getNextWaypoint();
-            updatePublishedWaypoints();
-
-            // Reset drivebase
-            DriverStationSim.setEnabled(false);
-            DriverStationSim.notifyNewData();
-            SimManager.get().driveSimulation.setTransform(GeometryConvertor.toDyn4jTransform(new Pose2d(course.start, new Rotation2d())));
-            SimManager.get().driveSimulation.setLinearVelocity(0, 0);
-            SimManager.get().driveSimulation.setAngularVelocity(0);
-
-            // Start countdown timer
-            countdownStartTime = Timer.getFPGATimestamp();
-            runStartTime = -1;
-        }
-
-        private static void stop(boolean success) {
-            // Count time and reset timers
-            if (success) {
-                var runTime = Timer.getFPGATimestamp() - runStartTime;
-                System.out.println("Time: " + runTime);
-                try {
-                    Files.write(Path.of("obstacle_courses", course.name + "_run_times.csv"), (runTime + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
-                } catch (IOException ex) {
-                    throw new RuntimeException(ex);
-                }
-            }
-            savePlayTime();
-            countdownStartTime = -1;
-            runStartTime = -1;
-
-            // Stop drivebase
-            DriverStationSim.setEnabled(false);
-            DriverStationSim.notifyNewData();
-            SimManager.get().driveSimulation.setLinearVelocity(0, 0);
-            SimManager.get().driveSimulation.setAngularVelocity(0);
+            ObstacleCoursePublisher.init(physicsWorld.getBodies());
         }
 
         @Override
         public void placeGamePiecesOnField() {
         }
 
-        private static final double countdownTime = 1.5;
-        private static final Pose3d countdownThreeLeft = new Pose3d(4, 4.5, 2, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
-        private static final Pose3d countdownTwoLeft = new Pose3d(4, 4, 2, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
-        private static final Pose3d countdownOneLeft = new Pose3d(4, 3.5, 2, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
-
-        private static final double distanceForWaypointCompleted = 0.75;
-        private static final double distanceForEndCompleted = 0.5;
 
         @Override
         public void simulationSubTick(int tickNum) {
-            if (Controller.get().a().getAsBoolean() && (countdownStartTime == -1 || runStartTime != -1))
-                reset();
-
-            if (runStartTime == -1 && countdownStartTime != -1) {
-                double timeElapsed = Timer.getFPGATimestamp() - countdownStartTime;
-                if (timeElapsed >= countdownTime) {
-                    DriverStationSim.setEnabled(true);
-                    DriverStationSim.notifyNewData();
-                    runStartTime = Timer.getFPGATimestamp();
-                    countdownPointsPublisher.set(new Pose3d[0]);
-                } else {
-                    if (timeElapsed < countdownTime / 3.0)
-                        countdownPointsPublisher.set(new Pose3d[]{countdownThreeLeft, countdownTwoLeft, countdownOneLeft});
-                    else if (timeElapsed < 2 * countdownTime / 3.0)
-                        countdownPointsPublisher.set(new Pose3d[]{countdownTwoLeft, countdownOneLeft});
-                    else countdownPointsPublisher.set(new Pose3d[]{countdownOneLeft});
-
-                    // Ensure drivebase stays at start position
-                    SimManager.get().driveSimulation.setTransform(GeometryConvertor.toDyn4jTransform(new Pose2d(course.start, new Rotation2d())));
-                    SimManager.get().driveSimulation.setLinearVelocity(0, 0);
-                    SimManager.get().driveSimulation.setAngularVelocity(0);
-                }
-            } else if (runStartTime != -1) {
-                // Check if any modules go out of the field
-                for (int i = 0; i < SimManager.get().driveSimulation.getModules().length; i++) {
-                    var moduleTranslation = GeometryConvertor.toWpilibTranslation2d(SimManager.get().driveSimulation.getWorldPoint(GeometryConvertor.toDyn4jVector2(SimManager.get().driveSimulation.config.moduleTranslations[i])));
-                    if (
-                            moduleTranslation.getX() < 0 ||
-                                    moduleTranslation.getX() > fieldSize ||
-                                    moduleTranslation.getY() < 0 ||
-                                    moduleTranslation.getY() > fieldSize
-                    ) {
-                        stop(false);
-                    }
-                }
-
-                var robot = SimManager.get().driveSimulation.getSimulatedDriveTrainPose().getTranslation();
-                if (nextWaypoint != null) {
-                    if (nextWaypoint.position.getDistance(robot) <= distanceForWaypointCompleted) {
-                        lastWaypoint = nextWaypoint.index;
-                        nextWaypoint = getNextWaypoint();
-                        updatePublishedWaypoints();
-                    }
-                } else {
-                    // No more waypoints left
-                    if (course.end.getDistance(robot) <= distanceForEndCompleted) {
-                        // Done
-                        stop(true);
-                    }
-                }
-            }
+            ObstacleCourseManager.update();
 
             super.simulationSubTick(tickNum);
         }
@@ -718,6 +518,230 @@ public class SimManager {
             } catch (Exception ex) {
                 throw new RuntimeException(ex);
             }
+        }
+    }
+
+    private static final ObstacleCourse course = new ObstacleCourse(System.getenv("COURSE_NAME"));
+
+    public static class ObstacleCourseManager {
+        private static long lastWaypoint = -1;
+        private static Waypoint nextWaypoint = null;
+        private static double countdownStartTime = -1;
+        private static double runStartTime = -1;
+
+        private static final double distanceForWaypointCompleted = 0.75;
+        private static final double distanceForEndCompleted = 0.5;
+
+        private static final double countdownTime = 1.5;
+
+        private static Waypoint getNextWaypoint() {
+            Waypoint lowestWaypoint = null;
+            for (var waypoint : course.waypoints) {
+                if (
+                        (lowestWaypoint == null || waypoint.index < lowestWaypoint.index)
+                                && waypoint.index > lastWaypoint
+                ) {
+                    lowestWaypoint = waypoint;
+                }
+            }
+            return lowestWaypoint;
+        }
+
+        private static void savePlayTime() {
+            if (runStartTime == -1)
+                return;
+
+            var runTime = Timer.getFPGATimestamp() - runStartTime;
+            try {
+                Files.write(Path.of("obstacle_courses", course.name + "_play_time.csv"), (runTime + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
+            } catch (IOException ex) {
+                throw new RuntimeException(ex);
+            }
+        }
+
+        private static void reset() {
+            savePlayTime();
+
+            // Reset waypoints
+            lastWaypoint = -1;
+            nextWaypoint = getNextWaypoint();
+            ObstacleCoursePublisher.updatePublishedWaypoints();
+
+            // Reset drivebase
+            DriverStationSim.setEnabled(false);
+            DriverStationSim.notifyNewData();
+            SimManager.get().driveSimulation.setTransform(GeometryConvertor.toDyn4jTransform(new Pose2d(course.start, new Rotation2d())));
+            SimManager.get().driveSimulation.setLinearVelocity(0, 0);
+            SimManager.get().driveSimulation.setAngularVelocity(0);
+
+            // Start countdown timer
+            countdownStartTime = Timer.getFPGATimestamp();
+            runStartTime = -1;
+        }
+
+        private static void stop(boolean success) {
+            // Count time and reset timers
+            if (success) {
+                var runTime = Timer.getFPGATimestamp() - runStartTime;
+                System.out.println("Time: " + runTime);
+                try {
+                    Files.write(Path.of("obstacle_courses", course.name + "_run_times.csv"), (runTime + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
+                } catch (IOException ex) {
+                    throw new RuntimeException(ex);
+                }
+            }
+            savePlayTime();
+            countdownStartTime = -1;
+            runStartTime = -1;
+
+            // Stop drivebase
+            DriverStationSim.setEnabled(false);
+            DriverStationSim.notifyNewData();
+            SimManager.get().driveSimulation.setLinearVelocity(0, 0);
+            SimManager.get().driveSimulation.setAngularVelocity(0);
+        }
+
+        private static void update() {
+            if (Controller.get().a().getAsBoolean() && (countdownStartTime == -1 || runStartTime != -1))
+                reset();
+
+            if (runStartTime == -1 && countdownStartTime != -1) {
+                double timeElapsed = Timer.getFPGATimestamp() - countdownStartTime;
+                if (timeElapsed >= countdownTime) {
+                    DriverStationSim.setEnabled(true);
+                    DriverStationSim.notifyNewData();
+                    runStartTime = Timer.getFPGATimestamp();
+                    ObstacleCoursePublisher.hideCountdown();
+                } else {
+                    ObstacleCoursePublisher.updateCountdown(timeElapsed);
+
+                    // Ensure drivebase stays at start position
+                    SimManager.get().driveSimulation.setTransform(GeometryConvertor.toDyn4jTransform(new Pose2d(course.start, new Rotation2d())));
+                    SimManager.get().driveSimulation.setLinearVelocity(0, 0);
+                    SimManager.get().driveSimulation.setAngularVelocity(0);
+                }
+            } else if (runStartTime != -1) {
+                // Check if any modules go out of the field
+                for (int i = 0; i < SimManager.get().driveSimulation.getModules().length; i++) {
+                    var moduleTranslation = GeometryConvertor.toWpilibTranslation2d(SimManager.get().driveSimulation.getWorldPoint(GeometryConvertor.toDyn4jVector2(SimManager.get().driveSimulation.config.moduleTranslations[i])));
+                    if (
+                            moduleTranslation.getX() < 0 ||
+                                    moduleTranslation.getX() > ObstacleCourseArena.fieldSize ||
+                                    moduleTranslation.getY() < 0 ||
+                                    moduleTranslation.getY() > ObstacleCourseArena.fieldSize
+                    ) {
+                        stop(false);
+                    }
+                }
+
+                var robot = SimManager.get().driveSimulation.getSimulatedDriveTrainPose().getTranslation();
+                if (nextWaypoint != null) {
+                    if (nextWaypoint.position.getDistance(robot) <= distanceForWaypointCompleted) {
+                        lastWaypoint = nextWaypoint.index;
+                        nextWaypoint = getNextWaypoint();
+                        ObstacleCoursePublisher.updatePublishedWaypoints();
+                    }
+                } else {
+                    // No more waypoints left
+                    if (course.end.getDistance(robot) <= distanceForEndCompleted) {
+                        // Done
+                        stop(true);
+                    }
+                }
+            }
+
+        }
+    }
+
+    public static class ObstacleCoursePublisher {
+        private static final Pose3d countdownThreeLeft = new Pose3d(4, 4.5, 2, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
+        private static final Pose3d countdownTwoLeft = new Pose3d(4, 4, 2, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
+        private static final Pose3d countdownOneLeft = new Pose3d(4, 3.5, 2, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
+
+        private static final StructArrayPublisher<Pose3d> testPointsPublisher = NetworkTableInstance.getDefault()
+                .getStructArrayTopic("/AdvantageKit/RealOutputs/FieldSimulation/TestPoints", Pose3d.struct)
+                .publish();
+        private static final StructArrayPublisher<Pose3d> countdownPointsPublisher = NetworkTableInstance.getDefault()
+                .getStructArrayTopic("/AdvantageKit/RealOutputs/FieldSimulation/CountdownPoints", Pose3d.struct)
+                .publish();
+        private static final StructArrayPublisher<Pose3d> waypointsPublisher = NetworkTableInstance.getDefault()
+                .getStructArrayTopic("/AdvantageKit/RealOutputs/FieldSimulation/Waypoints", Pose3d.struct)
+                .publish();
+        private static final StructPublisher<Pose3d> startPublisher = NetworkTableInstance.getDefault()
+                .getStructTopic("/AdvantageKit/RealOutputs/FieldSimulation/Start", Pose3d.struct)
+                .publish();
+        private static final StructPublisher<Pose3d> endPublisher = NetworkTableInstance.getDefault()
+                .getStructTopic("/AdvantageKit/RealOutputs/FieldSimulation/End", Pose3d.struct)
+                .publish();
+
+        private static Pose3d testPoint(double x, double y) {
+            return new Pose3d(x, y, 0, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
+        }
+
+        private static Pose3d marker(Translation2d t) {
+            return new Pose3d(t.getX(), t.getY(), 0, new Rotation3d(0.0, Math.PI / 2.0, 0.0));
+        }
+
+        private static void updatePublishedWaypoints() {
+            List<Pose3d> toPublish = new ArrayList<>();
+            for (var waypoint : course.waypoints) {
+                if (waypoint.index > ObstacleCourseManager.lastWaypoint) {
+                    toPublish.add(marker(waypoint.position));
+                }
+            }
+            waypointsPublisher.set(toPublish.toArray(Pose3d[]::new));
+        }
+
+        private static void init(List<Body> physicsBodies) {
+            List<Pose3d> testPoints = new ArrayList<>();
+
+            // Top and bottom edges
+            final double edgePointSpacing = 0.5;
+            for (double y = 0.0; y <= ObstacleCourseArena.fieldSize; y += edgePointSpacing) {
+                testPoints.add(testPoint(0, y));
+                testPoints.add(testPoint(ObstacleCourseArena.fieldSize, y));
+            }
+            // Side edges
+            for (double x = edgePointSpacing; x < ObstacleCourseArena.fieldSize; x += edgePointSpacing) {
+                testPoints.add(testPoint(x, 0));
+                testPoints.add(testPoint(x, ObstacleCourseArena.fieldSize));
+            }
+
+            // Scan for obstacles
+            final double obstaclePointSpacing = 0.1;
+            for (double x = 0.0; x <= ObstacleCourseArena.fieldSize; x += obstaclePointSpacing) {
+                for (double y = 0.0; y <= ObstacleCourseArena.fieldSize; y += obstaclePointSpacing) {
+                    for (var body : physicsBodies) {
+                        var bodyPose = GeometryConvertor.toWpilibPose2d(body.getTransform());
+                        var testPoint = new Translation2d(
+                                x - bodyPose.getX(),
+                                y - bodyPose.getY()
+                        ).rotateBy(bodyPose.getRotation().unaryMinus());
+                        for (var fixture : body.getFixtures()) {
+                            if (fixture.getShape().contains(GeometryConvertor.toDyn4jVector2(testPoint))) {
+                                testPoints.add(testPoint(x, y));
+                            }
+                        }
+                    }
+                }
+            }
+            testPointsPublisher.set(testPoints.toArray(Pose3d[]::new));
+            countdownPointsPublisher.set(new Pose3d[0]);
+            waypointsPublisher.set(new Pose3d[0]);
+            startPublisher.set(marker(course.start));
+            endPublisher.set(marker(course.end));
+        }
+
+        private static void hideCountdown() {
+            countdownPointsPublisher.set(new Pose3d[0]);
+        }
+
+        private static void updateCountdown(double timeElapsed) {
+            if (timeElapsed < ObstacleCourseManager.countdownTime / 3.0)
+                countdownPointsPublisher.set(new Pose3d[]{countdownThreeLeft, countdownTwoLeft, countdownOneLeft});
+            else if (timeElapsed < 2 * ObstacleCourseManager.countdownTime / 3.0)
+                countdownPointsPublisher.set(new Pose3d[]{countdownTwoLeft, countdownOneLeft});
+            else countdownPointsPublisher.set(new Pose3d[]{countdownOneLeft});
         }
     }
 }
