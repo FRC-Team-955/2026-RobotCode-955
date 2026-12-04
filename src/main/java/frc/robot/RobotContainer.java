@@ -108,6 +108,8 @@ public class RobotContainer {
                 superstructure.setGoal(Superstructure.Goal.SHOOT_MANUAL)
         ));
 
+
+        /*
         // Up (+X)
         controller.povUp().onTrue(
                 Commands.runOnce(() -> RobotState.get().setManualTarget(RobotState.get().getManualTarget().plus(new Translation2d(0.5, 0.0))) )
@@ -127,6 +129,7 @@ public class RobotContainer {
         controller.povRight().onTrue(
                 Commands.runOnce(() -> RobotState.get().setManualTarget(RobotState.get().getManualTarget().plus(new Translation2d(0.0, -0.5))) )
         );
+        */
 
 
 
