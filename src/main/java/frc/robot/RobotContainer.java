@@ -105,8 +105,13 @@ public class RobotContainer {
                 -> shootingKinematics.setManualSetpoint(shootingKinematics.getManualSetpoint() - Math.toRadians(20.0))));
         shoot.whileTrue(Commands.parallel(
                 drive.joystickDrive().withAiming(),
-                superstructure.setGoal(Superstructure.Goal.SHOOT_MANUAL)
+                superstructure.setGoal(Superstructure.Goal.SHOOT)
         ));
+        shootForce.whileTrue(Commands.parallel(
+                drive.joystickDrive().withAiming(),
+                superstructure.setGoal(Superstructure.Goal.SHOOT_FORCE)
+        ));
+        controller.b().whileTrue(superstructure.setGoal(Superstructure.Goal.SHOOT_MANUAL));
 
 
         /*
