@@ -55,6 +55,16 @@ public class ControllerIOXbox extends ControllerIO {
     }
 
     @Override
+    public Trigger povUp() {
+        return controller.povUp();
+    }
+
+    @Override
+    public Trigger povDown() {
+        return controller.povDown();
+    }
+
+    @Override
     public Trigger y() {
         return controller.y();
     }

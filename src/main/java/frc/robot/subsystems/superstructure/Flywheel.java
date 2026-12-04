@@ -34,6 +34,7 @@ public class Flywheel implements Periodic {
 
     private static final LoggedTunableNumber ejectRPM = new LoggedTunableNumber("Superstructure/Flywheel/Goal/EjectRPM", -300);
     private static final LoggedTunableNumber chillRPM = new LoggedTunableNumber("Superstructure/Flywheel/Goal/ChillRPM", 1676);
+    private static final LoggedTunableNumber manualRPM = new LoggedTunableNumber("Superstructure/Flywheel/Goal/ManualRPM", 300);
 
     private static final ShootingKinematics shootingKinematics = ShootingKinematics.get();
 
@@ -84,6 +85,7 @@ public class Flywheel implements Periodic {
         SHOOT(() -> shootingKinematics.getShootingParameters().velocityRPM()),
         SHOOT_CHILL(chillRPM::get),
         SHOOT_DEBUG(() -> 450.0),
+        SHOOT_MANUAL(manualRPM::get),
         EJECT(ejectRPM::get),
         ;
 

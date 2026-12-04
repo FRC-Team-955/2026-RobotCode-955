@@ -64,7 +64,7 @@ public class Superstructure extends CommandBasedSubsystem {
         SHOOT_MANUAL,
         EJECT,
         HOME_HOOD,
-        HOME_HOOD_FINALIZE,
+        HOME_HOOD_FINALIZE
     }
 
     @Getter
@@ -133,7 +133,7 @@ public class Superstructure extends CommandBasedSubsystem {
                 flywheel.setGoal(Flywheel.Goal.IDLE);
                 feeder.setGoal(Feeder.Goal.IDLE);
                 spindexer.setGoal(Spindexer.Goal.AGITATE);
-                turret.setGoal(Turret.Goal.AIM_AT_CLOSEST_HUB);
+                turret.setGoal(Turret.Goal.MANUAL_AIM);
                 switch (goal) {
                     case HOME_HOOD -> hood.setGoal(Hood.Goal.HOME);
                     case HOME_HOOD_FINALIZE -> hood.setGoal(Hood.Goal.HOME_FINALIZE);
@@ -196,6 +196,7 @@ public class Superstructure extends CommandBasedSubsystem {
                     );
 
 
+
                 boolean needsToCommitToShot = Timer.getTimestamp() - lastStartedShot < commitToShotTimeSeconds.get();
                 if (BuildConstants.isSimOrReplay)
                     Logger.recordOutput("Superstructure/NeedsToCommitToShot", needsToCommitToShot);
@@ -225,7 +226,7 @@ public class Superstructure extends CommandBasedSubsystem {
                 feeder.setGoal(Feeder.Goal.EJECT);
                 spindexer.setGoal(Spindexer.Goal.EJECT_ALTERNATE);
                 hood.setGoal(Hood.Goal.STOW);
-                turret.setGoal(Turret.Goal.AIM_AT_CLOSEST_HUB);
+                turret.setGoal(Turret.Goal.MANUAL_AIM);
             }
         }
 
