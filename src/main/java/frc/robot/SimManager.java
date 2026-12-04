@@ -415,13 +415,9 @@ public class SimManager {
     }
 
     public static class ObstacleCourseArena extends SimulatedArena {
-        private static final String courseName = System.getenv("COURSE_NAME");
-
         private static final double fieldSize = 10.0;
 
-        private static Translation2d start = new Translation2d();
-        private static Translation2d end = new Translation2d();
-        private static final List<Waypoint> waypoints = new ArrayList<>();
+        private static final ObstacleCourse course = new ObstacleCourse(System.getenv("COURSE_NAME"));
 
         private static long lastWaypoint = -1;
         private static Waypoint nextWaypoint = null;
@@ -430,43 +426,11 @@ public class SimManager {
 
         public static final class ObstacleCourseObstaclesMap extends FieldMap {
             public ObstacleCourseObstaclesMap() {
-                try {
-                    Gson gson = new Gson();
-
-                    try (Reader reader = Files.newBufferedReader(Path.of("obstacle_courses", courseName + ".obstaclemap"))) {
-                        var data = gson.fromJson(reader, Map[].class);
-                        for (var entry : data) {
-                            var x = (double) entry.get("x");
-                            var y = (double) entry.get("y");
-                            switch ((String) entry.get("type")) {
-                                case "start" -> start = new Translation2d(x, y);
-                                case "end" -> end = new Translation2d(x, y);
-                                case "waypoint" -> {
-                                    var index = Math.round((double) entry.get("index"));
-                                    if (index < 0)
-                                        throw new RuntimeException("Bad waypoint index");
-                                    waypoints.add(new Waypoint(new Translation2d(x, y), index));
-                                }
-                                case "rectangle" -> {
-                                    var width = (double) entry.get("width");
-                                    var height = (double) entry.get("height");
-                                    var rotation = (double) entry.get("rotation");
-
-                                    super.addCustomObstacle(Geometry.createRectangle(width, height), new Pose2d(x, y, Rotation2d.fromRadians(rotation)));
-                                }
-                                case "ellipse" -> {
-                                    var width = (double) entry.get("width");
-                                    var height = (double) entry.get("height");
-                                    var rotation = (double) entry.get("rotation");
-
-                                    super.addCustomObstacle(Geometry.createEllipse(width, height), new Pose2d(x, y, Rotation2d.fromRadians(rotation)));
-                                }
-                                default -> throw new Exception("Unknown type: " + entry.get("type"));
-                            }
-                        }
-                    }
-                } catch (Exception ex) {
-                    throw new RuntimeException(ex);
+                for (final var rectangle : course.rectangles) {
+                    super.addCustomObstacle(Geometry.createRectangle(rectangle.width, rectangle.height), new Pose2d(rectangle.position, Rotation2d.fromRadians(rectangle.rotation)));
+                }
+                for (final var ellipse : course.ellipses) {
+                    super.addCustomObstacle(Geometry.createEllipse(ellipse.width, ellipse.height), new Pose2d(ellipse.position, Rotation2d.fromRadians(ellipse.rotation)));
                 }
             }
         }
@@ -533,8 +497,8 @@ public class SimManager {
             testPointsPublisher.set(testPoints.toArray(Pose3d[]::new));
             countdownPointsPublisher.set(new Pose3d[0]);
             waypointsPublisher.set(new Pose3d[0]);
-            startPublisher.set(marker(start));
-            endPublisher.set(marker(end));
+            startPublisher.set(marker(course.start));
+            endPublisher.set(marker(course.end));
         }
 
         private static Pose3d testPoint(double x, double y) {
@@ -547,7 +511,7 @@ public class SimManager {
 
         private static Waypoint getNextWaypoint() {
             Waypoint lowestWaypoint = null;
-            for (var waypoint : waypoints) {
+            for (var waypoint : course.waypoints) {
                 if (
                         (lowestWaypoint == null || waypoint.index < lowestWaypoint.index)
                                 && waypoint.index > lastWaypoint
@@ -560,7 +524,7 @@ public class SimManager {
 
         private static void updatePublishedWaypoints() {
             List<Pose3d> toPublish = new ArrayList<>();
-            for (var waypoint : waypoints) {
+            for (var waypoint : course.waypoints) {
                 if (waypoint.index > lastWaypoint) {
                     toPublish.add(marker(waypoint.position));
                 }
@@ -574,7 +538,7 @@ public class SimManager {
 
             var runTime = Timer.getFPGATimestamp() - runStartTime;
             try {
-                Files.write(Path.of("obstacle_courses", courseName + "_play_time.csv"), (runTime + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
+                Files.write(Path.of("obstacle_courses", course.name + "_play_time.csv"), (runTime + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
             } catch (IOException ex) {
                 throw new RuntimeException(ex);
             }
@@ -591,7 +555,7 @@ public class SimManager {
             // Reset drivebase
             DriverStationSim.setEnabled(false);
             DriverStationSim.notifyNewData();
-            SimManager.get().driveSimulation.setTransform(GeometryConvertor.toDyn4jTransform(new Pose2d(start, new Rotation2d())));
+            SimManager.get().driveSimulation.setTransform(GeometryConvertor.toDyn4jTransform(new Pose2d(course.start, new Rotation2d())));
             SimManager.get().driveSimulation.setLinearVelocity(0, 0);
             SimManager.get().driveSimulation.setAngularVelocity(0);
 
@@ -606,7 +570,7 @@ public class SimManager {
                 var runTime = Timer.getFPGATimestamp() - runStartTime;
                 System.out.println("Time: " + runTime);
                 try {
-                    Files.write(Path.of("obstacle_courses", courseName + "_run_times.csv"), (runTime + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
+                    Files.write(Path.of("obstacle_courses", course.name + "_run_times.csv"), (runTime + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
                 } catch (IOException ex) {
                     throw new RuntimeException(ex);
                 }
@@ -654,7 +618,7 @@ public class SimManager {
                     else countdownPointsPublisher.set(new Pose3d[]{countdownOneLeft});
 
                     // Ensure drivebase stays at start position
-                    SimManager.get().driveSimulation.setTransform(GeometryConvertor.toDyn4jTransform(new Pose2d(start, new Rotation2d())));
+                    SimManager.get().driveSimulation.setTransform(GeometryConvertor.toDyn4jTransform(new Pose2d(course.start, new Rotation2d())));
                     SimManager.get().driveSimulation.setLinearVelocity(0, 0);
                     SimManager.get().driveSimulation.setAngularVelocity(0);
                 }
@@ -681,7 +645,7 @@ public class SimManager {
                     }
                 } else {
                     // No more waypoints left
-                    if (end.getDistance(robot) <= distanceForEndCompleted) {
+                    if (course.end.getDistance(robot) <= distanceForEndCompleted) {
                         // Done
                         stop(true);
                     }
@@ -690,7 +654,70 @@ public class SimManager {
 
             super.simulationSubTick(tickNum);
         }
+    }
 
-        private record Waypoint(Translation2d position, long index) {}
+    public record Waypoint(Translation2d position, long index) {}
+
+    public record Rectangle(Translation2d position, double width, double height, double rotation) {}
+
+    public record Ellipse(Translation2d position, double width, double height, double rotation) {}
+
+    public static class ObstacleCourse {
+        public final String name;
+        public final Translation2d start;
+        public final Translation2d end;
+        public final List<Waypoint> waypoints = new ArrayList<>();
+        public final List<Rectangle> rectangles = new ArrayList<>();
+        public final List<Ellipse> ellipses = new ArrayList<>();
+
+        private ObstacleCourse(String name) {
+            this.name = name;
+            try {
+                Gson gson = new Gson();
+
+                Translation2d start = null;
+                Translation2d end = null;
+
+                try (Reader reader = Files.newBufferedReader(Path.of("obstacle_courses", name + ".obstaclemap"))) {
+                    var data = gson.fromJson(reader, Map[].class);
+                    for (var entry : data) {
+                        var x = (double) entry.get("x");
+                        var y = (double) entry.get("y");
+                        switch ((String) entry.get("type")) {
+                            case "start" -> start = new Translation2d(x, y);
+                            case "end" -> end = new Translation2d(x, y);
+                            case "waypoint" -> {
+                                var index = Math.round((double) entry.get("index"));
+                                if (index < 0)
+                                    throw new Exception("Bad waypoint index");
+                                waypoints.add(new Waypoint(new Translation2d(x, y), index));
+                            }
+                            case "rectangle" -> {
+                                var width = (double) entry.get("width");
+                                var height = (double) entry.get("height");
+                                var rotation = (double) entry.get("rotation");
+                                rectangles.add(new Rectangle(new Translation2d(x, y), width, height, rotation));
+                            }
+                            case "ellipse" -> {
+                                var width = (double) entry.get("width");
+                                var height = (double) entry.get("height");
+                                var rotation = (double) entry.get("rotation");
+                                ellipses.add(new Ellipse(new Translation2d(x, y), width, height, rotation));
+                            }
+                            default -> throw new Exception("Unknown type: " + entry.get("type"));
+                        }
+                    }
+                }
+
+                if (start == null || end == null) {
+                    throw new Exception("Start or end is missing");
+                } else {
+                    this.start = start;
+                    this.end = end;
+                }
+            } catch (Exception ex) {
+                throw new RuntimeException(ex);
+            }
+        }
     }
 }
