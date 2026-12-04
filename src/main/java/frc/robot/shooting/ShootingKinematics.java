@@ -62,7 +62,6 @@ public class ShootingKinematics implements Periodic {
             new Rotation3d()
     );
 
-    public static double manualSetpoint = 0.0;
     private static final RobotState robotState = RobotState.get();
     private static final OperatorDashboard operatorDashboard = OperatorDashboard.get();
     private static final HubShiftTracker hubShiftTracker = HubShiftTracker.get();
@@ -84,9 +83,6 @@ public class ShootingKinematics implements Periodic {
     private boolean shootingParametersMet = false;
     @Getter
     private boolean shiftMet = false;
-
-    private Pose2d storedPassingPose = null;
-    private boolean storedPassingPoseActive = false;
 
     private final Debouncer velocityMetDebouncer = new Debouncer(0.15, Debouncer.DebounceType.kFalling);
     private final Debouncer orientationDebouncer = new Debouncer(0.1, Debouncer.DebounceType.kFalling);
@@ -120,8 +116,7 @@ public class ShootingKinematics implements Periodic {
     public void periodicBeforeCommands() {
         Logger.recordOutput("ShootingKinematics/FuelExitPose", new Pose3d(robotState.getPose()).transformBy(getFuelExitTransform()));
 
-        if (operatorDashboard.getSelectedScoringMode() == OperatorDashboard.ScoringMode.ShootAndPassAutomatic
-                || storedPassingPoseActive) {
+        if (operatorDashboard.getSelectedScoringMode() == OperatorDashboard.ScoringMode.ShootAndPassAutomatic) {
             var shooterParams = getShootingParametersAutomaticForPhaseDelay(PhaseDelay.Shooter);
             var turretParams = getShootingParametersAutomaticForPhaseDelay(PhaseDelay.Turret);
             shootingParameters = new ShootingParameters(
@@ -366,20 +361,12 @@ public class ShootingKinematics implements Periodic {
     }
 
     private boolean shouldPass() {
-        if (storedPassingPoseActive) {
-            return true;
-        }
-
         return AllianceFlipUtil.shouldFlip()
                 ? robotState.getPose().getX() < FieldConstants.LinesVertical.neutralZoneFar
                 : robotState.getPose().getX() > FieldConstants.LinesVertical.neutralZoneNear;
     }
 
     private Translation3d getTarget() {
-        if (storedPassingPoseActive) {
-            return new Translation3d(storedPassingPose.getX(), storedPassingPose.getY(), 0.0);
-        }
-
         if (shouldPass()) {
             double targetX = AllianceFlipUtil.applyX(1.5);
             double targetY = robotState.getPose().getY() > FieldConstants.LinesHorizontal.center
@@ -390,28 +377,6 @@ public class ShootingKinematics implements Periodic {
         }
 
         return AllianceFlipUtil.apply(FieldConstants.Hub.topCenterPoint);
-    }
-
-    public void storePassingPose(Pose2d pose) {
-        storedPassingPose = pose;
-        Logger.recordOutput("ShootingKinematics/StoredPassingPose", pose);
-    }
-
-    public void setManualSetpoint(double setpoint) {
-        manualSetpoint = setpoint;
-        Logger.recordOutput("ShootingKinematics/ManualSetpoint", setpoint);
-    }
-
-    public double getManualSetpoint() {
-        return manualSetpoint;
-    }
-
-    public boolean hasStoredPassingPose() {
-        return storedPassingPose != null;
-    }
-
-    public void setStoredPassingPoseActive(boolean active) {
-        storedPassingPoseActive = active;
     }
 
     private FuelExitToTarget getFuelExitToTarget(PhaseDelay phaseDelay) {
