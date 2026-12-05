@@ -142,7 +142,7 @@
 					light.position.set(x, y, z);
 					light.target.position.set(targetX, targetY, targetZ);
 					addShadow(light)
-					scene.add(light);
+					scene.add(light, light.target);
 				});
 			}
 
