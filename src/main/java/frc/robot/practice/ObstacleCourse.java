@@ -48,8 +48,16 @@ public class ObstacleCourse {
                         case "end" -> end = new Translation2d(x, y);
                         case "waypoint" -> {
                             var index = Math.round((double) entry.get("index"));
+
                             if (index < 0)
                                 throw new Exception("Bad waypoint index");
+
+                            for (var waypoint : waypoints) {
+                                if (waypoint.index() == index) {
+                                    throw new Exception("Duplicate waypoint index");
+                                }
+                            }
+
                             waypoints.add(new Waypoint(new Translation2d(x, y), index));
                         }
                         case "rectangle" -> {
