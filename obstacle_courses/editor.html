@@ -16,12 +16,10 @@
         button { padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(127,127,127,.35); background: Canvas; cursor: pointer; }
         button:disabled { opacity: .5; cursor: not-allowed; }
         input[type="number"] { width: 110px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(127,127,127,.35); background: Canvas; }
-        label { font-size: 12px; opacity: .85; }
+        label { font-size: 14px; opacity: .85; }
         .small { font-size: 12px; opacity: .85; }
         canvas { width: 100%; /* height: 100%; */ display: block; background: Canvas; border-radius: 10px; border: 1px solid rgba(127,127,127,.35); overflow: hidden; }
         #canvasWrap { position: relative; overflow: hidden; }
-        #status { color: #b00; font-size: 12px; margin-top: 8px; white-space: pre-wrap; }
-        .sectionTitle { margin: 10px 0 6px 0; font-size: 12px; opacity: .8; }
         .fieldGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
         .field { display: grid; gap: 4px; }
         .hidden { display: none !important; }
@@ -31,18 +29,27 @@
 <body>
 <div class="app">
     <div class="panel">
-        <h1>Load / Edit</h1>
+        <h1>File</h1>
 
         <div class="row">
             <button id="btnOpen">Open .obstaclemap</button>
             <input id="fileInput" type="file" accept=".obstaclemap,.json,application/json" class="hidden"/>
         </div>
-
         <div class="row">
             <button id="btnSave">Save .obstaclemap</button>
         </div>
 
-        <div class="sectionTitle">Add</div>
+        <h1>Map Size</h1>
+        <div class="row">
+            <label for="mapLength">Length</label>
+            <input id="mapLength" type="number" min="1" step="0.25" value="15"/>
+        </div>
+        <div class="row">
+            <label for="mapWidth">Width</label>
+            <input id="mapWidth" type="number" min="1" step="0.25" value="15"/>
+        </div>
+
+        <h1>Add</h1>
         <div class="row">
             <button id="btnAddRect">Add Rectangle</button>
             <button id="btnAddEllipse">Add Ellipse</button>
@@ -55,7 +62,7 @@
             <button id="btnAddWaypoint">Add Waypoint</button>
         </div>
 
-        <div class="sectionTitle">Select</div>
+        <h1>Select</h1>
         <div class="row" style="align-items:flex-start;">
             <select id="selItem" size="12" style="width:100%; min-height: 240px;"></select>
         </div>
@@ -63,16 +70,6 @@
         <div class="row">
             <button id="btnDelete" title="Delete selected item" disabled>Delete Selected</button>
         </div>
-
-        <!--
-        <div class="sectionTitle">Notes</div>
-        <div class="small mono">
-          JSON: array of objects.
-          <br/>x/y: floats, center.
-          <br/>Origin (0,0) = bottom-right.
-          <br/>rotation: radians about center.
-        </div>
-        -->
     </div>
 
     <div class="panel" id="canvasWrap">
@@ -153,8 +150,6 @@
 </div>
 
 <script>
-    const GRID = 10;
-
     const c = document.getElementById('c');
     const ctx = c.getContext('2d');
 
@@ -164,6 +159,9 @@
     /** @type {HTMLInputElement} */
     const fileInput = document.getElementById('fileInput');
     const btnSave = document.getElementById('btnSave');
+
+    const mapLengthInput = document.getElementById('mapLength');
+    const mapWidthInput = document.getElementById('mapWidth');
 
     const btnAddRect = document.getElementById('btnAddRect');
     const btnAddEllipse = document.getElementById('btnAddEllipse');
@@ -196,20 +194,43 @@
     let items = [];
     let selectedIndex = -1;
 
-    const unit = () => Math.min(c.width, c.height) / GRID;
-    const ox = () => (c.width - unit() * GRID) / 2;
-    const oy = () => (c.height - unit() * GRID) / 2;
+    let mapLength = Number.parseFloat(mapLengthInput.value);
+    let mapWidth = Number.parseFloat(mapWidthInput.value);
+
+    function unit() {
+      return Math.min(c.width / mapWidth, c.height / mapLength);
+    }
+    function ox() {
+      return (c.width - unit() * mapWidth) / 2;
+    }
+    function oy() {
+      return (c.height - unit() * mapLength) / 2;
+    }
 
     function dataToScreen(x, y) {
       // data: (0,0)=bottom-right. screen: (0,0)=top-left.
       const u = unit();
       return {
         // Swap X and Y to match WPILib
-        y: ox() + u * (GRID - x),
-        x: oy() + u * (GRID - y),
+        x: ox() + u * (mapWidth - y),
+        y: oy() + u * (mapLength - x),
         u
       };
     }
+
+    function updateMapSize() {
+      const length = Number.parseFloat(mapLengthInput.value);
+      const width = Number.parseFloat(mapWidthInput.value);
+      if (!Number.isFinite(length) || !Number.isFinite(width) || length <= 0 || width <= 0) {
+        return;
+      }
+      mapLength = length;
+      mapWidth = width;
+      draw();
+    }
+
+    mapLengthInput.addEventListener('input', updateMapSize);
+    mapWidthInput.addEventListener('input', updateMapSize);
 
     function itemLabel(obj, idx) {
       if (!obj || !obj.type) return `? (${idx})`;
@@ -483,8 +504,22 @@
       try {
         const text = await f.text();
         const parsed = JSON.parse(text);
-        if (!Array.isArray(parsed)) throw new Error('Root JSON must be an array.');
-        const normalized = parsed.map(normalizeLoadedObject).filter(Boolean);
+
+        if (!parsed || !Array.isArray(parsed.size) || !Array.isArray(parsed.features)) {
+          throw new Error('File must contain "size" and "features" arrays.');
+        }
+
+        const [length, width] = parsed.size.map(Number.parseFloat);
+        if (!Number.isFinite(length) || !Number.isFinite(width) || length <= 0 || width <= 0) {
+          throw new Error('"size" must contain positive [length, width] values.');
+        }
+
+        mapLength = length;
+        mapWidth = width;
+        mapLengthInput.value = String(length);
+        mapWidthInput.value = String(width);
+
+        const normalized = parsed.features.map(normalizeLoadedObject).filter(Boolean);
         items = normalized;
 
         // If multiple starts/ends exist in the file, we keep them as-is (since file might contain them).
@@ -530,7 +565,14 @@
         return null;
       }).filter(Boolean);
 
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const documentData = {
+        size: [mapLength, mapWidth],
+        features: payload
+      };
+
+      const blob = new Blob([JSON.stringify(documentData, null, 2)], {
+        type: 'application/json'
+      });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.download = fileName;
@@ -545,7 +587,8 @@
       const u = unit();
       const startX = ox();
       const startY = oy();
-      const size = u * GRID;
+      const gridWidth = u * mapWidth;
+      const gridHeight = u * mapLength;
 
       ctx.save();
       ctx.clearRect(0, 0, c.width, c.height);
@@ -553,22 +596,29 @@
       // Background grid
       ctx.lineWidth = 1;
       ctx.strokeStyle = 'rgba(127,127,127,.18)';
-      for (let i = 0; i <= GRID; i++) {
+      // One grid line per whole unit, plus the map boundary.
+      for (let i = 0; i <= Math.ceil(mapWidth); i++) {
         // vertical
         const x = startX + u * i;
+        if (x > startX + gridWidth) continue;
         ctx.beginPath();
         ctx.moveTo(x, startY);
-        ctx.lineTo(x, startY + size);
-        ctx.stroke();
-
-        // horizontal
-        const y = startY + u * i;
-        ctx.beginPath();
-        ctx.moveTo(startX, y);
-        ctx.lineTo(startX + size, y);
+        ctx.lineTo(x, startY + gridHeight);
         ctx.stroke();
       }
 
+      for (let i = 0; i <= Math.ceil(mapLength); i++) {
+        // horizontal
+        const y = startY + u * i;
+        if (y > startY + gridHeight) continue;
+        ctx.beginPath();
+        ctx.moveTo(startX, y);
+        ctx.lineTo(startX + gridWidth, y);
+        ctx.stroke();
+      }
+
+      // Ensure edges are drawn when dimensions are fractional.
+      ctx.strokeRect(startX, startY, gridWidth, gridHeight);
       ctx.restore();
     }
 

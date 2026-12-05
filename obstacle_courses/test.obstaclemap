@@ -1,40 +1,46 @@
-[
-  {
-    "type": "rectangle",
-    "width": 6.75,
-    "height": 2.25,
-    "rotation": 0.2617993877991494,
-    "x": 5.75,
-    "y": 3
-  },
-  {
-    "type": "start",
-    "x": 1.5,
-    "y": 1.5
-  },
-  {
-    "type": "end",
-    "x": 6.25,
-    "y": 8.5
-  },
-  {
-    "type": "waypoint",
-    "x": 3,
-    "y": 4.75,
-    "index": 0
-  },
-  {
-    "type": "waypoint",
-    "x": 9,
-    "y": 8.75,
-    "index": 1
-  },
-  {
-    "type": "ellipse",
-    "width": 2.5,
-    "height": 8.25,
-    "rotation": 1.1344640137963142,
-    "x": 5.25,
-    "y": 6
-  }
-]
+{
+  "size": [
+    10,
+    10
+  ],
+  "features": [
+    {
+      "type": "rectangle",
+      "width": 6.75,
+      "height": 2.25,
+      "rotation": 0.2617993877991494,
+      "x": 5.75,
+      "y": 3
+    },
+    {
+      "type": "start",
+      "x": 1.5,
+      "y": 1.5
+    },
+    {
+      "type": "end",
+      "x": 6.25,
+      "y": 8.5
+    },
+    {
+      "type": "waypoint",
+      "x": 3,
+      "y": 4.75,
+      "index": 0
+    },
+    {
+      "type": "waypoint",
+      "x": 9,
+      "y": 8.75,
+      "index": 1
+    },
+    {
+      "type": "ellipse",
+      "width": 2.5,
+      "height": 8.25,
+      "rotation": 1.1344640137963142,
+      "x": 5.25,
+      "y": 6
+    }
+  ]
+}
