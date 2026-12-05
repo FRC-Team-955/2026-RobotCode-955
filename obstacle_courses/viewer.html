@@ -129,6 +129,8 @@
 				light.shadow.bias = -0.0001;
 			}
 
+			const PLANE_SIZE = 15;
+
 			if (lights) {
 				const spotLightPositions = [
 					[2, 8, 2, 2, -2, 2],
@@ -165,10 +167,14 @@
 			const controls = new OrbitControls(camera, renderer.domElement);
 			controls.target.set(0, 0, 0);
 
-			const geometry = new THREE.PlaneGeometry(20, 20);
-			const material = new THREE.MeshBasicMaterial({ color: 0x333333, side: THREE.DoubleSide });
+			const geometry = new THREE.PlaneGeometry(PLANE_SIZE, PLANE_SIZE);
+			const material = new (shadows ? THREE.MeshPhongMaterial : THREE.MeshBasicMaterial)({ color: 0x333333, side: THREE.DoubleSide });
 			const plane = new THREE.Mesh(geometry, material);
-			plane.position.set(10, 0, 10);
+			if (shadows) {
+				plane.castShadow = true;
+				plane.receiveShadow = true;
+			}
+			plane.position.set(PLANE_SIZE / 2, 0, PLANE_SIZE / 2);
 			plane.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2)
 			scene.add(plane);
 
