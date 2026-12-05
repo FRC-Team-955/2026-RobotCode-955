@@ -9,16 +9,13 @@ import frc.robot.controller.Controller;
 import lombok.Getter;
 import org.ironmaple.utils.mathutils.GeometryConvertor;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
-
 public class ObstacleCourseManager {
     @Getter
     private static long lastWaypoint = -1;
     private static ObstacleCourse.Waypoint nextWaypoint = null;
+    @Getter
     private static double countdownStartTime = -1;
+    @Getter
     private static double runStartTime = -1;
 
     private static final double distanceForWaypointCompleted = 0.75;
@@ -40,20 +37,8 @@ public class ObstacleCourseManager {
         return lowestWaypoint;
     }
 
-    private static void savePlayTime() {
-        if (runStartTime == -1)
-            return;
-
-        var runTime = Timer.getFPGATimestamp() - runStartTime;
-        try {
-            Files.write(Path.of("obstacle_courses", SimManager.course.name + "_play_time.csv"), (runTime + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
-        } catch (IOException ex) {
-            throw new RuntimeException(ex);
-        }
-    }
-
     private static void reset() {
-        savePlayTime();
+        ObstacleCourseTimeTracker.savePlayTime();
 
         // Reset waypoints
         lastWaypoint = -1;
@@ -75,15 +60,9 @@ public class ObstacleCourseManager {
     private static void stop(boolean success) {
         // Count time and reset timers
         if (success) {
-            var runTime = Timer.getFPGATimestamp() - runStartTime;
-            System.out.println("Time: " + runTime);
-            try {
-                Files.write(Path.of("obstacle_courses", SimManager.course.name + "_run_times.csv"), (runTime + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
-            } catch (IOException ex) {
-                throw new RuntimeException(ex);
-            }
+            ObstacleCourseTimeTracker.saveSuccessfulRunTime();
         }
-        savePlayTime();
+        ObstacleCourseTimeTracker.savePlayTime();
         countdownStartTime = -1;
         runStartTime = -1;
 
