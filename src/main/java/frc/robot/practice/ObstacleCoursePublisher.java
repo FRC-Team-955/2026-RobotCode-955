@@ -20,19 +20,19 @@ public class ObstacleCoursePublisher {
     private static final Pose3d countdownOneLeft = new Pose3d(4, 3.5, 2, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
 
     private static final StructArrayPublisher<Pose3d> testPointsPublisher = NetworkTableInstance.getDefault()
-            .getStructArrayTopic("/AdvantageKit/RealOutputs/FieldSimulation/TestPoints", Pose3d.struct)
+            .getStructArrayTopic("/AdvantageKit/RealOutputs/ObstacleCourse/TestPoints", Pose3d.struct)
             .publish();
     private static final StructArrayPublisher<Pose3d> countdownPointsPublisher = NetworkTableInstance.getDefault()
-            .getStructArrayTopic("/AdvantageKit/RealOutputs/FieldSimulation/CountdownPoints", Pose3d.struct)
+            .getStructArrayTopic("/AdvantageKit/RealOutputs/ObstacleCourse/CountdownPoints", Pose3d.struct)
             .publish();
     private static final StructArrayPublisher<Pose3d> waypointsPublisher = NetworkTableInstance.getDefault()
-            .getStructArrayTopic("/AdvantageKit/RealOutputs/FieldSimulation/Waypoints", Pose3d.struct)
+            .getStructArrayTopic("/AdvantageKit/RealOutputs/ObstacleCourse/Waypoints", Pose3d.struct)
             .publish();
     private static final StructPublisher<Pose3d> startPublisher = NetworkTableInstance.getDefault()
-            .getStructTopic("/AdvantageKit/RealOutputs/FieldSimulation/Start", Pose3d.struct)
+            .getStructTopic("/AdvantageKit/RealOutputs/ObstacleCourse/StartPoint", Pose3d.struct)
             .publish();
     private static final StructPublisher<Pose3d> endPublisher = NetworkTableInstance.getDefault()
-            .getStructTopic("/AdvantageKit/RealOutputs/FieldSimulation/End", Pose3d.struct)
+            .getStructTopic("/AdvantageKit/RealOutputs/ObstacleCourse/EndPoint", Pose3d.struct)
             .publish();
     private static final DoublePublisher totalPlayTimeHoursPublisher = NetworkTableInstance.getDefault()
             .getDoubleTopic("/AdvantageKit/RealOutputs/ObstacleCourse/TotalPlayTimeHours")
