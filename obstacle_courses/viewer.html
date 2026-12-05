@@ -259,11 +259,11 @@
 			}
 
 			const poseTopics = {
-				[topics.testPoints]: { color: 0xffff00, diameter: 0.025, array: true, renderOnTop: false, },
-				[topics.countdownPoints]: { color: 0xff0000, diameter: 0.25, array: true, renderOnTop: false, },
-				[topics.waypoints]: { color: 0x00ffff, diameter: 0.25, array: true, renderOnTop: true, },
-				[topics.startPoint]: { color: 0x00ff00, diameter: 0.2, array: false, renderOnTop: true, },
-				[topics.endPoint]: { color: 0xff0000, diameter: 0.2, array: false, renderOnTop: true, },
+				[topics.testPoints]: { color: 0xffff00, diameter: 0.025, array: true, },
+				[topics.countdownPoints]: { color: 0xff0000, diameter: 0.25, array: true, },
+				[topics.waypoints]: { color: 0x00ffff, diameter: 0.25, array: true, },
+				[topics.startPoint]: { color: 0x00ff00, diameter: 0.2, array: false, },
+				[topics.endPoint]: { color: 0xff0000, diameter: 0.2, array: false, },
 			};
 
 			const spheresByTopic = new Map();
@@ -284,7 +284,6 @@
 						sphereGeometry,
 						new THREE.MeshBasicMaterial({
 							color: config.color,
-							depthTest: !config.renderOnTop,
 						})
 					);
 					sphere.scale.setScalar(config.diameter);
