@@ -40,6 +40,9 @@
 		<label>Lights:</label>
 		<input id="lights" type="checkbox" />
 		<br />
+		<label>Shading:</label>
+		<input id="shading" type="checkbox" />
+		<br />
 		<br />
 		<button id="start">Launch</button>
 	</div>
@@ -58,6 +61,9 @@
 
 		$("lights").checked = localStorage.getItem("lights") === "true";
 		$("lights").addEventListener("input", (e) => localStorage.setItem("lights", e.target.checked));
+
+		$("shading").checked = localStorage.getItem("shading") === "true";
+		$("shading").addEventListener("input", (e) => localStorage.setItem("shading", e.target.checked));
 	</script>
 
 	<script type="module">
@@ -75,6 +81,7 @@
 			if (!Number.isFinite(fov) || fov < 0) fov = 50;
 			const shadows = $("shadows").checked;
 			const lights = $("lights").checked;
+			const shading = $("shading").checked;
 
 			$("init").remove();
 
@@ -290,10 +297,17 @@
 				while (spheres.length < poses.length) {
 					const sphere = new THREE.Mesh(
 						sphereGeometry,
-						new THREE.MeshBasicMaterial({
-							color: config.color,
-						})
+						shading
+							? new THREE.MeshPhongMaterial({
+								color: config.color,
+								flatShading: false,
+							})
+							: new THREE.MeshBasicMaterial({ color: config.color }),
 					);
+					if (shadows) {
+						sphere.castShadow = true;
+						sphere.receiveShadow = true;
+					}
 					sphere.scale.setScalar(config.diameter);
 					scene.add(sphere);
 					spheres.push(sphere);
