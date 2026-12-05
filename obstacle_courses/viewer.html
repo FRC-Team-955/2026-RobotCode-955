@@ -43,6 +43,9 @@
 		<label>Shading:</label>
 		<input id="shading" type="checkbox" />
 		<br />
+		<label>Debug:</label>
+		<input id="debug" type="checkbox" />
+		<br />
 		<br />
 		<button id="start">Launch</button>
 	</div>
@@ -64,6 +67,9 @@
 
 		$("shading").checked = localStorage.getItem("shading") === "true";
 		$("shading").addEventListener("input", (e) => localStorage.setItem("shading", e.target.checked));
+
+		$("debug").checked = localStorage.getItem("debug") === "true";
+		$("debug").addEventListener("input", (e) => localStorage.setItem("debug", e.target.checked));
 	</script>
 
 	<script type="module">
@@ -83,8 +89,18 @@
 			const shadows = $("shadows").checked;
 			const lights = $("lights").checked;
 			const shading = $("shading").checked;
+			const debug = $("debug").checked;
 
 			$("init").remove();
+
+			if (debug) {
+				const eruda = document.createElement("script")
+				eruda.src = "https://cdn.jsdelivr.net/npm/eruda"
+				eruda.addEventListener("load", () => {
+					window.eruda.init();
+				})
+				document.body.appendChild(eruda)
+			}
 
 			const scene = new THREE.Scene();
 			scene.background = new THREE.Color(0x1a1a2e);
