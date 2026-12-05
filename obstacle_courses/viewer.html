@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="utf-8">
+	<title>Obstacle Course Viewer</title>
+	<style>
+		body {
+			margin: 0;
+		}
+
+		#init {
+			margin: 16px;
+			font-family: 'Lucida Grande', 'Lucida Sans Unicode', Geneva, Verdana, sans-serif;
+		}
+	</style>
+	<script type="importmap">
+		{
+			"imports": {
+				"three": "https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js",
+				"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.185.1/examples/jsm/"
+			}
+		}
+	</script>
+</head>
+
+<body>
+	<div id="init">
+		<h3>Obstacle Course Viewer</h3>
+		<p>Configuration:</p>
+		<label>Address:</label>
+		<input id="address" />
+		<br />
+		<label>Shadows:</label>
+		<input id="shadows" type="checkbox" />
+		<br />
+		<label>Lights:</label>
+		<input id="lights" type="checkbox" />
+		<br />
+		<br />
+		<button id="start">Launch</button>
+	</div>
+
+	<script>
+		const $ = (id) => document.getElementById(id);
+
+		$("address").value = localStorage.getItem("address") ?? "127.0.0.1";
+		$("address").addEventListener("input", (e) => localStorage.setItem("address", e.target.value));
+
+		$("shadows").checked = localStorage.getItem("shadows") === "true";
+		$("shadows").addEventListener("input", (e) => localStorage.setItem("shadows", e.target.checked));
+
+		$("lights").checked = localStorage.getItem("lights") === "true";
+		$("lights").addEventListener("input", (e) => localStorage.setItem("lights", e.target.checked));
+	</script>
+
+	<script type="module">
+		import * as THREE from "three";
+		import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+		import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+		import { VRButton } from 'three/addons/webxr/VRButton.js';
+
+		import { NT4_Client } from "./NT4.js";
+		import { StructDecoder } from "./StructDecoder.js";
+
+		$("start").addEventListener("click", () => {
+			const address = $("address").value;
+			const shadows = $("shadows").checked;
+			const lights = $("lights").checked;
+
+			$("init").remove();
+
+			const scene = new THREE.Scene();
+			scene.background = new THREE.Color(0x1a1a2e);
+
+			const loader = new GLTFLoader();
+			let robot;
+			loader.load('robot.glb', function (gltf) {
+				robot = gltf.scene;
+
+				robot.traverse((mesh) => {
+					if (mesh.isMesh) {
+						if (lights) {
+							mesh.material.metalness *= 0.4;
+						} else {
+							mesh.material.metalness = 0;
+						}
+						if (shadows) {
+							mesh.castShadow = true;
+							mesh.receiveShadow = true;
+						}
+					}
+				});
+
+				scene.add(robot);
+
+				updateRobot({
+					translation: { x: 0, y: 0 },
+					rotation: { value: 0 }
+				});
+			}, undefined, function (error) {
+				console.error(error);
+			});
+
+			const hemisphereLight = new THREE.HemisphereLight(0xffffff, 0x444444, lights ? 0.5 : 2.0);
+			scene.add(hemisphereLight);
+
+			function addShadow(light) {
+				if (!shadows) return;
+
+				light.castShadow = true;
+				light.shadow.mapSize.width = 2048;
+				light.shadow.mapSize.height = 2048 * 0.5;
+				light.shadow.bias = -0.0001;
+			}
+
+			if (lights) {
+				const spotLightPositions = [
+					[2, 8, 2, 2, -2, 2],
+					[2, 8, 8, 2, -2, 8],
+					[8, 8, 2, 8, -2, 2],
+					[8, 8, 8, 8, -2, 8],
+				];
+				const spotLightIntensity = 50;
+				spotLightPositions.forEach(([x, y, z, targetX, targetY, targetZ]) => {
+					const light = new THREE.SpotLight(0xffffff, spotLightIntensity, 0, 50 * (Math.PI / 180), 0.2, 2);
+					light.position.set(x, y, z);
+					light.target.position.set(targetX, targetY, targetZ);
+					addShadow(light)
+					scene.add(light);
+				});
+			}
+
+			const renderer = new THREE.WebGLRenderer({
+				antialias: true,
+			});
+			if (shadows) {
+				renderer.shadowMap.enabled = true;
+				renderer.shadowMap.type = THREE.PCFShadowMap;
+			}
+
+			renderer.setSize(window.innerWidth, window.innerHeight);
+			document.body.appendChild(renderer.domElement);
+
+			const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+			const cameraHeight = (dist) => 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * dist;
+			const cameraWidth = (dist) => cameraHeight(dist) * camera.aspect;
+			scene.add(camera)
+			camera.position.set(0, 5, 0);
+			const controls = new OrbitControls(camera, renderer.domElement);
+			controls.target.set(0, 0, 0);
+
+			const geometry = new THREE.PlaneGeometry(20, 20);
+			const material = new THREE.MeshBasicMaterial({ color: 0x333333, side: THREE.DoubleSide });
+			const plane = new THREE.Mesh(geometry, material);
+			plane.position.set(10, 0, 10);
+			plane.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2)
+			scene.add(plane);
+
+			class StatusUI {
+				constructor() {
+					const widthToHeight = 0.5;
+
+					this.canvas = document.createElement('canvas');
+					this.canvas.width = 400;
+					this.canvas.height = this.canvas.width * widthToHeight;
+					this.ctx = this.canvas.getContext('2d');
+
+					this.texture = new THREE.CanvasTexture(this.canvas);
+					const material = new THREE.MeshBasicMaterial({
+						map: this.texture,
+						transparent: true,
+						opacity: 1,
+						alphaTest: 0.1,
+					});
+					const width = 0.03;
+					const geometry = new THREE.PlaneGeometry(width, width * widthToHeight);
+					const mesh = new THREE.Mesh(geometry, material);
+					camera.add(mesh);
+					const dist = 0.1;
+					mesh.position.set(
+						(-cameraWidth(dist) + geometry.parameters.width) / 2,
+						(cameraHeight(dist) - geometry.parameters.height) / 2,
+						-dist
+					);
+
+					this.render("Connecting");
+				}
+
+				render(text) {
+					this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+					// this.ctx.fillStyle = '#00000055';
+					// this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+					this.ctx.fillStyle = '#fff';
+					this.ctx.font = 'bold 32px Arial';
+					let y = 50;
+					for (const line of text.split("\n")) {
+						this.ctx.fillText(line, 20, y);
+						y += 40;
+					}
+
+					this.texture.needsUpdate = true;
+				}
+			}
+			const ui = new StatusUI();
+
+			renderer.setAnimationLoop((time) => {
+				const session = renderer.xr.getSession();
+
+				if (session != null) {
+					session.inputSources.forEach((inputSource) => {
+						if (inputSource.gamepad == null) {
+							return;
+						}
+
+						const gamepad = inputSource.gamepad;
+						const x = gamepad.axes[0] + gamepad.axes[2];
+						const y = gamepad.axes[1] + gamepad.axes[3];
+
+						const deadzone = 0.05;
+						if (Math.hypot(x, y) > deadzone) {
+							const scalar = 0.04;
+							scene.position.addScaledVector(new THREE.Vector3(x, 0, y), scalar);
+						}
+					});
+				}
+
+				renderer.render(scene, camera);
+			});
+
+			renderer.xr.enabled = true;
+			document.body.appendChild(VRButton.createButton(renderer));
+
+			const robotRotationOffset = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
+
+			const topics = {
+				robotPos: "/AdvantageKit/RealOutputs/FieldSimulation/RobotPosition",
+				testPoints: "/AdvantageKit/RealOutputs/ObstacleCourse/TestPoints",
+				countdownPoints: "/AdvantageKit/RealOutputs/ObstacleCourse/CountdownPoints",
+				waypoints: "/AdvantageKit/RealOutputs/ObstacleCourse/Waypoints",
+				startPoint: "/AdvantageKit/RealOutputs/ObstacleCourse/StartPoint",
+				endPoint: "/AdvantageKit/RealOutputs/ObstacleCourse/EndPoint",
+				totalPlayTimeHours: "/AdvantageKit/RealOutputs/ObstacleCourse/TotalPlayTimeHours",
+				coursePlayTimeHours: "/AdvantageKit/RealOutputs/ObstacleCourse/CoursePlayTimeHours",
+				courseBestRunSeconds: "/AdvantageKit/RealOutputs/ObstacleCourse/CourseBestRunSeconds",
+				courseLastRunSeconds: "/AdvantageKit/RealOutputs/ObstacleCourse/CourseLastRunSeconds",
+			};
+
+			function updateRobot(robotState) {
+				if (!robot) return;
+
+				robot.position.set(robotState.translation.y, 0.042, robotState.translation.x);
+				robot.quaternion.setFromAxisAngle(
+					new THREE.Vector3(0, 1, 0),
+					robotState.rotation.value
+				).multiply(robotRotationOffset);
+			}
+
+			const poseTopics = {
+				[topics.testPoints]: { color: 0xffff00, diameter: 0.025, array: true, renderOnTop: false, },
+				[topics.countdownPoints]: { color: 0xff0000, diameter: 0.25, array: true, renderOnTop: false, },
+				[topics.waypoints]: { color: 0x00ffff, diameter: 0.25, array: true, renderOnTop: true, },
+				[topics.startPoint]: { color: 0x00ff00, diameter: 0.2, array: false, renderOnTop: true, },
+				[topics.endPoint]: { color: 0xff0000, diameter: 0.2, array: false, renderOnTop: true, },
+			};
+
+			const spheresByTopic = new Map();
+			const sphereGeometry = new THREE.SphereGeometry(0.5, 16, 12);
+
+			function updatePoseSpheres(topicName, poses) {
+				const config = poseTopics[topicName];
+				if (!config) return;
+
+				let spheres = spheresByTopic.get(topicName);
+				if (!spheres) {
+					spheres = [];
+					spheresByTopic.set(topicName, spheres);
+				}
+
+				while (spheres.length < poses.length) {
+					const sphere = new THREE.Mesh(
+						sphereGeometry,
+						new THREE.MeshBasicMaterial({
+							color: config.color,
+							depthTest: !config.renderOnTop,
+						})
+					);
+					sphere.scale.setScalar(config.diameter);
+					scene.add(sphere);
+					spheres.push(sphere);
+				}
+
+				while (spheres.length > poses.length) {
+					const sphere = spheres.pop();
+					scene.remove(sphere);
+					sphere.material.dispose();
+				}
+
+				poses.forEach((pose, i) => {
+					spheres[i].position.set(
+						pose.translation.y,
+						pose.translation.z,
+						pose.translation.x
+					);
+				});
+			}
+
+			const timeState = {
+				totalPlayTimeHours: 0,
+				coursePlayTimeHours: 0,
+				courseBestRunSeconds: 0,
+				courseLastRunSeconds: 0,
+			}
+
+			function updateTimeText() {
+				ui.render(`Connected
+Play time: ${timeState.coursePlayTimeHours.toFixed(2)} (${timeState.totalPlayTimeHours.toFixed(2)})
+Last run: ${timeState.courseLastRunSeconds.toFixed(2)} (${timeState.courseBestRunSeconds.toFixed(2)})`)
+			}
+
+			const structDecoder = new StructDecoder();
+			structDecoder.addSchema("Pose2d", "Translation2d translation;Rotation2d rotation")
+			structDecoder.addSchema("Translation2d", "double x;double y")
+			structDecoder.addSchema("Rotation2d", "double value")
+			structDecoder.addSchema("Pose3d", "Translation3d translation;Rotation3d rotation")
+			structDecoder.addSchema("Translation3d", "double x;double y;double z")
+			structDecoder.addSchema("Rotation3d", "Quaternion q")
+			structDecoder.addSchema("Quaternion", "double w;double x;double y;double z")
+
+			const splitAddress = address.split(":");
+			const nt4 = new NT4_Client(
+				splitAddress[0],
+				[splitAddress.length > 1 ? Number.parseInt(splitAddress[1]) : 5810],
+				"ObstacleCourseViewer",
+				() => { },
+				() => { },
+				() => { },
+				(topic, timestamp, value) => {
+					if (topic.name === topics.robotPos) updateRobot(structDecoder.decode("Pose2d", value).data);
+					else if (poseTopics[topic.name]) {
+						const poses = poseTopics[topic.name].array
+							? structDecoder.decodeArray("Pose3d", value).data
+							: [structDecoder.decode("Pose3d", value).data];
+
+						updatePoseSpheres(topic.name, poses);
+					} else {
+						const key = Object.keys(topics).find(key => topics[key] === topic.name);
+						if (key) {
+							timeState[key] = value;
+							updateTimeText();
+						}
+					}
+				},
+				() => ui.render("Connected"),
+				() => ui.render("Disconnected")
+			);
+
+			nt4.subscribe(Object.values(topics), false, false, 1 / 60);
+			nt4.connect();
+		});
+	</script>
+</body>
+
+</html>
