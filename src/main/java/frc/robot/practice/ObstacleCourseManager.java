@@ -58,7 +58,7 @@ public class ObstacleCourseManager {
         // Reset waypoints
         lastWaypoint = -1;
         nextWaypoint = getNextWaypoint();
-        ObstacleCoursePublisher.updatePublishedWaypoints();
+        ObstacleCoursePublisher.updateWaypoints();
 
         // Reset drivebase
         DriverStationSim.setEnabled(false);
@@ -132,7 +132,7 @@ public class ObstacleCourseManager {
                 if (nextWaypoint.position().getDistance(robot) <= distanceForWaypointCompleted) {
                     lastWaypoint = nextWaypoint.index();
                     nextWaypoint = getNextWaypoint();
-                    ObstacleCoursePublisher.updatePublishedWaypoints();
+                    ObstacleCoursePublisher.updateWaypoints();
                 }
             } else {
                 // No more waypoints left

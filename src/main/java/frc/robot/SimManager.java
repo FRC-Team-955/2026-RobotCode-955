@@ -429,7 +429,7 @@ public class SimManager {
 
             physicsWorld.setSettings(settings);
 
-            ObstacleCoursePublisher.init(physicsWorld.getBodies());
+            ObstacleCoursePublisher.updateTestPoints(physicsWorld.getBodies());
         }
 
         @Override

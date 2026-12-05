@@ -34,6 +34,14 @@ public class ObstacleCoursePublisher {
             .getStructTopic("/AdvantageKit/RealOutputs/FieldSimulation/End", Pose3d.struct)
             .publish();
 
+    static {
+        testPointsPublisher.set(new Pose3d[0]);
+        countdownPointsPublisher.set(new Pose3d[0]);
+        waypointsPublisher.set(new Pose3d[0]);
+        startPublisher.set(marker(SimManager.course.start));
+        endPublisher.set(marker(SimManager.course.end));
+    }
+
     private static Pose3d testPoint(double x, double y) {
         return new Pose3d(x, y, 0, new Rotation3d(0.0, -Math.PI / 2.0, 0.0));
     }
@@ -42,7 +50,7 @@ public class ObstacleCoursePublisher {
         return new Pose3d(t.getX(), t.getY(), 0, new Rotation3d(0.0, Math.PI / 2.0, 0.0));
     }
 
-    public static void updatePublishedWaypoints() {
+    public static void updateWaypoints() {
         List<Pose3d> toPublish = new ArrayList<>();
         for (var waypoint : SimManager.course.waypoints) {
             if (waypoint.index() > ObstacleCourseManager.getLastWaypoint()) {
@@ -52,7 +60,7 @@ public class ObstacleCoursePublisher {
         waypointsPublisher.set(toPublish.toArray(Pose3d[]::new));
     }
 
-    public static void init(List<Body> physicsBodies) {
+    public static void updateTestPoints(List<Body> physicsBodies) {
         List<Pose3d> testPoints = new ArrayList<>();
 
         // Top and bottom edges
@@ -86,10 +94,6 @@ public class ObstacleCoursePublisher {
             }
         }
         testPointsPublisher.set(testPoints.toArray(Pose3d[]::new));
-        countdownPointsPublisher.set(new Pose3d[0]);
-        waypointsPublisher.set(new Pose3d[0]);
-        startPublisher.set(marker(SimManager.course.start));
-        endPublisher.set(marker(SimManager.course.end));
     }
 
     public static void hideCountdown() {
