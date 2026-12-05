@@ -71,6 +71,7 @@
 		import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 		import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 		import { VRButton } from 'three/addons/webxr/VRButton.js';
+		import { XRControllerModelFactory } from "three/addons/webxr/XRControllerModelFactory.js";
 
 		import { NT4_Client } from "./NT4.js";
 		import { StructDecoder } from "./StructDecoder.js";
@@ -163,7 +164,6 @@
 			const camera = new THREE.PerspectiveCamera(fov, window.innerWidth / window.innerHeight, 0.1, 1000);
 			const cameraHeight = (dist) => 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * dist;
 			const cameraWidth = (dist) => cameraHeight(dist) * camera.aspect;
-			scene.add(camera)
 			camera.position.set(0, 5, 0);
 			const controls = new OrbitControls(camera, renderer.domElement);
 			controls.target.set(0, 0, 0);
@@ -195,16 +195,10 @@
 						opacity: 1,
 						alphaTest: 0.1,
 					});
-					const width = 0.03;
+					const width = 0.6;
 					const geometry = new THREE.PlaneGeometry(width, width * widthToHeight);
-					const mesh = new THREE.Mesh(geometry, material);
-					camera.add(mesh);
-					const dist = 0.1;
-					mesh.position.set(
-						(-cameraWidth(dist) + geometry.parameters.width) / 2,
-						(cameraHeight(dist) - geometry.parameters.height) / 2,
-						-dist
-					);
+					this.mesh = new THREE.Mesh(geometry, material);
+					scene.add(this.mesh)
 
 					this.render("Connecting");
 				}
@@ -212,11 +206,11 @@
 				render(text) {
 					this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
-					// this.ctx.fillStyle = '#00000055';
-					// this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+					this.ctx.fillStyle = '#00000055';
+					this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
 					this.ctx.fillStyle = '#fff';
-					this.ctx.font = 'bold 32px Arial';
+					this.ctx.font = 'bold 40px Arial';
 					let y = 50;
 					for (const line of text.split("\n")) {
 						this.ctx.fillText(line, 20, y);
@@ -226,27 +220,166 @@
 					this.texture.needsUpdate = true;
 				}
 			}
+
 			const ui = new StatusUI();
+			const raycaster = new THREE.Raycaster();
+			const pointer = new THREE.Vector2();
 
-			renderer.setAnimationLoop((time) => {
-				const session = renderer.xr.getSession();
+			let draggingUI = false;
+			let lastPointerX = 0;
+			let lastPointerY = 0;
 
-				if (session != null) {
-					session.inputSources.forEach((inputSource) => {
-						if (inputSource.gamepad == null) {
-							return;
-						}
+			renderer.domElement.addEventListener("pointerdown", (event) => {
+				if (renderer.xr.isPresenting) return;
 
-						const gamepad = inputSource.gamepad;
-						const x = gamepad.axes[0] + gamepad.axes[2];
-						const y = gamepad.axes[1] + gamepad.axes[3];
+				const rect = renderer.domElement.getBoundingClientRect();
+				pointer.set(
+					((event.clientX - rect.left) / rect.width) * 2 - 1,
+					-((event.clientY - rect.top) / rect.height) * 2 + 1
+				);
 
-						const deadzone = 0.05;
-						if (Math.hypot(x, y) > deadzone) {
-							const scalar = 0.04;
-							scene.position.addScaledVector(new THREE.Vector3(x, 0, y), scalar);
+				raycaster.setFromCamera(pointer, camera);
+				if (!raycaster.intersectObject(ui.mesh, false).length) return;
+
+				draggingUI = true;
+				lastPointerX = event.clientX;
+				lastPointerY = event.clientY;
+				controls.enabled = false;
+				renderer.domElement.setPointerCapture(event.pointerId);
+			});
+
+			renderer.domElement.addEventListener("pointermove", (event) => {
+				if (!draggingUI) return;
+
+				const dx = event.clientX - lastPointerX;
+				const dy = event.clientY - lastPointerY;
+
+				camera.updateMatrixWorld(true);
+
+				const cameraPosition = camera.getWorldPosition(new THREE.Vector3());
+				const cameraDirection = camera.getWorldDirection(new THREE.Vector3());
+				const depth = Math.max(
+					0.1,
+					ui.mesh.position.clone().sub(cameraPosition).dot(cameraDirection)
+				);
+
+				const rect = renderer.domElement.getBoundingClientRect();
+				const worldHeight =
+					2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+				const worldPerPixel = worldHeight / rect.height;
+				const cameraRotation = camera.getWorldQuaternion(new THREE.Quaternion());
+				const cameraRight = new THREE.Vector3(1, 0, 0).applyQuaternion(cameraRotation);
+				const cameraUp = new THREE.Vector3(0, 1, 0).applyQuaternion(cameraRotation);
+
+				ui.mesh.position
+					.addScaledVector(cameraRight, dx * worldPerPixel)
+					.addScaledVector(cameraUp, -dy * worldPerPixel);
+
+				lastPointerX = event.clientX;
+				lastPointerY = event.clientY;
+			});
+
+			function stopDraggingUI(event) {
+				if (!draggingUI) return;
+
+				draggingUI = false;
+				controls.enabled = true;
+
+				if (renderer.domElement.hasPointerCapture(event.pointerId)) {
+					renderer.domElement.releasePointerCapture(event.pointerId);
+				}
+			}
+
+			renderer.domElement.addEventListener("pointerup", stopDraggingUI);
+			renderer.domElement.addEventListener("pointercancel", stopDraggingUI);
+
+			const xrControllerStates = [];
+
+			function initXRControllers() {
+				if (!renderer.xr?.getController || xrControllerStates.length > 0) return;
+
+				const modelFactory = new XRControllerModelFactory();
+
+				for (let i = 0; i < 2; i++) {
+					const controller = renderer.xr.getController(i);
+					scene.add(controller);
+
+					const grip = renderer.xr.getControllerGrip(i);
+					grip.add(modelFactory.createControllerModel(grip));
+					scene.add(grip);
+
+					const state = {
+						controller,
+						raycaster: new THREE.Raycaster(),
+						grabbed: false,
+						distance: 2,
+					};
+					xrControllerStates.push(state);
+
+					controller.addEventListener("selectstart", () => {
+						updateControllerRay(state);
+
+						if (state.raycaster.intersectObject(ui.mesh, false).length) {
+							state.grabbed = true;
+							state.distance =
+								state.raycaster.ray.origin.distanceTo(ui.mesh.position);
 						}
 					});
+
+					controller.addEventListener("selectend", () => {
+						state.grabbed = false;
+					});
+				}
+			}
+
+			function updateControllerRay(state) {
+				const origin = state.controller.getWorldPosition(new THREE.Vector3());
+				const rotation = state.controller.getWorldQuaternion(new THREE.Quaternion());
+				const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(rotation);
+
+				state.raycaster.set(origin, direction);
+			}
+
+			renderer.setAnimationLoop(() => {
+				if (renderer.xr?.isPresenting) {
+					const xrCamera = renderer.xr.getCamera(camera);
+
+					ui.mesh.lookAt(xrCamera.getWorldPosition(new THREE.Vector3()));
+
+					for (const state of xrControllerStates) {
+						updateControllerRay(state);
+
+						if (state.grabbed) {
+							state.raycaster.ray.at(state.distance, ui.mesh.position);
+						}
+					}
+
+					const session = renderer.xr.getSession();
+					if (session != null) {
+						initXRControllers();
+
+						session.inputSources.forEach((inputSource) => {
+							if (inputSource.gamepad == null) return;
+
+							const axes = inputSource.gamepad.axes;
+							const x = axes[0] + axes[2];
+							const y = axes[1] + axes[3];
+
+							const deadzone = 0.05;
+							if (Math.hypot(x, y) > deadzone) {
+								const scalar = 0.04;
+								const referenceSpace = renderer.xr.getReferenceSpace();
+								const offset = new XRRigidTransform({
+									x: x * scalar,
+									y: 0,
+									z: y * scalar,
+								});
+								renderer.xr.setReferenceSpace(referenceSpace.getOffsetReferenceSpace(offset));
+							}
+						});
+					}
+				} else {
+					ui.mesh.lookAt(camera.getWorldPosition(new THREE.Vector3()));
 				}
 
 				renderer.render(scene, camera);
