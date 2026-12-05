@@ -3,6 +3,7 @@ package frc.robot.practice;
 import edu.wpi.first.math.geometry.Pose3d;
 import edu.wpi.first.math.geometry.Rotation3d;
 import edu.wpi.first.math.geometry.Translation2d;
+import edu.wpi.first.networktables.DoublePublisher;
 import edu.wpi.first.networktables.NetworkTableInstance;
 import edu.wpi.first.networktables.StructArrayPublisher;
 import edu.wpi.first.networktables.StructPublisher;
@@ -33,6 +34,15 @@ public class ObstacleCoursePublisher {
     private static final StructPublisher<Pose3d> endPublisher = NetworkTableInstance.getDefault()
             .getStructTopic("/AdvantageKit/RealOutputs/FieldSimulation/End", Pose3d.struct)
             .publish();
+    private static final DoublePublisher totalPlayTimeHoursPublisher = NetworkTableInstance.getDefault()
+            .getDoubleTopic("/AdvantageKit/RealOutputs/ObstacleCourse/TotalPlayTimeHours")
+            .publish();
+    private static final DoublePublisher coursePlayTimeHoursPublisher = NetworkTableInstance.getDefault()
+            .getDoubleTopic("/AdvantageKit/RealOutputs/ObstacleCourse/CoursePlayTimeHours")
+            .publish();
+    private static final DoublePublisher courseBestRunSecondsPublisher = NetworkTableInstance.getDefault()
+            .getDoubleTopic("/AdvantageKit/RealOutputs/ObstacleCourse/CourseBestRunSeconds")
+            .publish();
 
     static {
         testPointsPublisher.set(new Pose3d[0]);
@@ -40,6 +50,7 @@ public class ObstacleCoursePublisher {
         updateWaypoints();
         startPublisher.set(marker(SimManager.course.start));
         endPublisher.set(marker(SimManager.course.end));
+        updateTimeTracking();
     }
 
     private static Pose3d testPoint(double x, double y) {
@@ -115,5 +126,11 @@ public class ObstacleCoursePublisher {
         else if (timeElapsed < 2 * ObstacleCourseManager.getCountdownTime() / 3.0)
             countdownPointsPublisher.set(new Pose3d[]{countdownTwoLeft, countdownOneLeft});
         else countdownPointsPublisher.set(new Pose3d[]{countdownOneLeft});
+    }
+
+    public static void updateTimeTracking() {
+        totalPlayTimeHoursPublisher.set(ObstacleCourseTimeTracker.getTotalPlayTimeHours());
+        coursePlayTimeHoursPublisher.set(ObstacleCourseTimeTracker.getCoursePlayTimeHours());
+        courseBestRunSecondsPublisher.set(ObstacleCourseTimeTracker.getCourseBestRunSeconds());
     }
 }

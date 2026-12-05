@@ -2,6 +2,7 @@ package frc.robot.practice;
 
 import edu.wpi.first.wpilibj.Timer;
 import frc.robot.SimManager;
+import lombok.Getter;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -12,6 +13,7 @@ import java.nio.file.StandardOpenOption;
 public class ObstacleCourseTimeTracker {
     private static double totalPlayTimeSeconds;
     private static double coursePlayTimeSeconds;
+    @Getter
     private static double courseBestRunSeconds;
 
     public static double getTotalPlayTimeHours() {
@@ -84,6 +86,7 @@ public class ObstacleCourseTimeTracker {
         totalPlayTimeSeconds += runTime;
         coursePlayTimeSeconds += runTime;
         System.out.println("Total play time is " + getTotalPlayTimeHours() + " hours, course play time is " + getCoursePlayTimeHours() + " hours");
+        ObstacleCoursePublisher.updateTimeTracking();
     }
 
     public static void saveSuccessfulRunTime() {
@@ -101,6 +104,7 @@ public class ObstacleCourseTimeTracker {
         if (runTime < courseBestRunSeconds) {
             courseBestRunSeconds = runTime;
             System.out.println("\tNew course best run");
+            ObstacleCoursePublisher.updateTimeTracking();
         }
     }
 }
