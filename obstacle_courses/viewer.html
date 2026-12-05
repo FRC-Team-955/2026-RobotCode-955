@@ -31,6 +31,9 @@
 		<label>Address:</label>
 		<input id="address" />
 		<br />
+		<label>FOV:</label>
+		<input id="fov" type="number" />
+		<br />
 		<label>Shadows:</label>
 		<input id="shadows" type="checkbox" />
 		<br />
@@ -46,6 +49,9 @@
 
 		$("address").value = localStorage.getItem("address") ?? "127.0.0.1";
 		$("address").addEventListener("input", (e) => localStorage.setItem("address", e.target.value));
+
+		$("fov").value = localStorage.getItem("fov") ?? 50;
+		$("fov").addEventListener("input", (e) => localStorage.setItem("fov", e.target.value));
 
 		$("shadows").checked = localStorage.getItem("shadows") === "true";
 		$("shadows").addEventListener("input", (e) => localStorage.setItem("shadows", e.target.checked));
@@ -65,6 +71,8 @@
 
 		$("start").addEventListener("click", () => {
 			const address = $("address").value;
+			let fov = Number.parseFloat($("fov").value);
+			if (!Number.isFinite(fov) || fov < 0) fov = 50;
 			const shadows = $("shadows").checked;
 			const lights = $("lights").checked;
 
@@ -142,7 +150,7 @@
 			renderer.setSize(window.innerWidth, window.innerHeight);
 			document.body.appendChild(renderer.domElement);
 
-			const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+			const camera = new THREE.PerspectiveCamera(fov, window.innerWidth / window.innerHeight, 0.1, 1000);
 			const cameraHeight = (dist) => 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * dist;
 			const cameraWidth = (dist) => cameraHeight(dist) * camera.aspect;
 			scene.add(camera)
