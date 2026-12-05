@@ -132,12 +132,13 @@
 			const PLANE_SIZE = 15;
 
 			if (lights) {
-				const spotLightPositions = [
-					[2, 8, 2, 2, -2, 2],
-					[2, 8, 8, 2, -2, 8],
-					[8, 8, 2, 8, -2, 2],
-					[8, 8, 8, 8, -2, 8],
-				];
+				const spotLightPositions = [];
+				const NUM_LIGHTS = 2;
+				for (let x = 0; x <= PLANE_SIZE + 1; x += PLANE_SIZE / NUM_LIGHTS) {
+					for (let y = 0; y <= PLANE_SIZE + 1; y += PLANE_SIZE / NUM_LIGHTS) {
+						spotLightPositions.push([x, 8, y, x, -2, y])
+					}
+				}
 				const spotLightIntensity = 50;
 				spotLightPositions.forEach(([x, y, z, targetX, targetY, targetZ]) => {
 					const light = new THREE.SpotLight(0xffffff, spotLightIntensity, 0, 50 * (Math.PI / 180), 0.2, 2);
