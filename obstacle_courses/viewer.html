@@ -142,7 +142,7 @@
 			renderer.setSize(window.innerWidth, window.innerHeight);
 			document.body.appendChild(renderer.domElement);
 
-			const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+			const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
 			const cameraHeight = (dist) => 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * dist;
 			const cameraWidth = (dist) => cameraHeight(dist) * camera.aspect;
 			scene.add(camera)
