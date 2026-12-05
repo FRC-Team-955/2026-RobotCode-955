@@ -9,14 +9,18 @@ import frc.robot.controller.Controller;
 import lombok.Getter;
 import org.ironmaple.utils.mathutils.GeometryConvertor;
 
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalLong;
+
 public class ObstacleCourseManager {
     @Getter
-    private static long lastWaypoint = -1;
-    private static ObstacleCourse.Waypoint nextWaypoint = null;
+    private static OptionalLong lastWaypoint = OptionalLong.empty();
+    private static Optional<ObstacleCourse.Waypoint> nextWaypoint = Optional.empty();
     @Getter
-    private static double countdownStartTime = -1;
+    private static OptionalDouble countdownStartTime = OptionalDouble.empty();
     @Getter
-    private static double runStartTime = -1;
+    private static OptionalDouble runStartTime = OptionalDouble.empty();
 
     private static final double distanceForWaypointCompleted = 0.75;
     private static final double distanceForEndCompleted = 0.5;
@@ -24,25 +28,29 @@ public class ObstacleCourseManager {
     @Getter
     private static final double countdownTime = 1.5;
 
-    private static ObstacleCourse.Waypoint getNextWaypoint() {
-        ObstacleCourse.Waypoint lowestWaypoint = null;
+    private static void updateNextWaypoint() {
+        Optional<ObstacleCourse.Waypoint> lowestWaypoint = Optional.empty();
         for (var waypoint : SimManager.course.waypoints) {
-            if (
-                    (lowestWaypoint == null || waypoint.index() < lowestWaypoint.index())
-                            && waypoint.index() > lastWaypoint
-            ) {
-                lowestWaypoint = waypoint;
+            var isBeforeLowest = lowestWaypoint.isEmpty() || waypoint.index() < lowestWaypoint.get().index();
+
+            var isAfterLast = true;
+            if (lastWaypoint.isPresent()) {
+                isAfterLast = waypoint.index() > lastWaypoint.getAsLong();
+            }
+
+            if (isBeforeLowest && isAfterLast) {
+                lowestWaypoint = Optional.ofNullable(waypoint);
             }
         }
-        return lowestWaypoint;
+        nextWaypoint = lowestWaypoint;
     }
 
     private static void reset() {
         ObstacleCourseTimeTracker.savePlayTime();
 
         // Reset waypoints
-        lastWaypoint = -1;
-        nextWaypoint = getNextWaypoint();
+        lastWaypoint = OptionalLong.empty();
+        updateNextWaypoint();
         ObstacleCoursePublisher.updateWaypoints();
 
         // Reset drivebase
@@ -53,8 +61,8 @@ public class ObstacleCourseManager {
         SimManager.get().driveSimulation.setAngularVelocity(0);
 
         // Start countdown timer
-        countdownStartTime = Timer.getFPGATimestamp();
-        runStartTime = -1;
+        countdownStartTime = OptionalDouble.of(Timer.getFPGATimestamp());
+        runStartTime = OptionalDouble.empty();
     }
 
     private static void stop(boolean success) {
@@ -63,8 +71,8 @@ public class ObstacleCourseManager {
             ObstacleCourseTimeTracker.saveSuccessfulRunTime();
         }
         ObstacleCourseTimeTracker.savePlayTime();
-        countdownStartTime = -1;
-        runStartTime = -1;
+        countdownStartTime = OptionalDouble.empty();
+        runStartTime = OptionalDouble.empty();
 
         // Stop drivebase
         DriverStationSim.setEnabled(false);
@@ -74,15 +82,15 @@ public class ObstacleCourseManager {
     }
 
     public static void update() {
-        if (Controller.get().a().getAsBoolean() && (countdownStartTime == -1 || runStartTime != -1))
+        if (Controller.get().a().getAsBoolean() && (countdownStartTime.isEmpty() || runStartTime.isPresent()))
             reset();
 
-        if (runStartTime == -1 && countdownStartTime != -1) {
-            double timeElapsed = Timer.getFPGATimestamp() - countdownStartTime;
+        if (runStartTime.isEmpty() && countdownStartTime.isPresent()) {
+            double timeElapsed = Timer.getFPGATimestamp() - countdownStartTime.getAsDouble();
             if (timeElapsed >= countdownTime) {
                 DriverStationSim.setEnabled(true);
                 DriverStationSim.notifyNewData();
-                runStartTime = Timer.getFPGATimestamp();
+                runStartTime = OptionalDouble.of(Timer.getFPGATimestamp());
                 ObstacleCoursePublisher.hideCountdown();
             } else {
                 ObstacleCoursePublisher.updateCountdown(timeElapsed);
@@ -92,7 +100,7 @@ public class ObstacleCourseManager {
                 SimManager.get().driveSimulation.setLinearVelocity(0, 0);
                 SimManager.get().driveSimulation.setAngularVelocity(0);
             }
-        } else if (runStartTime != -1) {
+        } else if (runStartTime.isPresent()) {
             // Check if any modules go out of the field
             for (int i = 0; i < SimManager.get().driveSimulation.getModules().length; i++) {
                 var moduleTranslation = GeometryConvertor.toWpilibTranslation2d(SimManager.get().driveSimulation.getWorldPoint(GeometryConvertor.toDyn4jVector2(SimManager.get().driveSimulation.config.moduleTranslations[i])));
@@ -107,10 +115,10 @@ public class ObstacleCourseManager {
             }
 
             var robot = SimManager.get().driveSimulation.getSimulatedDriveTrainPose().getTranslation();
-            if (nextWaypoint != null) {
-                if (nextWaypoint.position().getDistance(robot) <= distanceForWaypointCompleted) {
-                    lastWaypoint = nextWaypoint.index();
-                    nextWaypoint = getNextWaypoint();
+            if (nextWaypoint.isPresent()) {
+                if (nextWaypoint.get().position().getDistance(robot) <= distanceForWaypointCompleted) {
+                    lastWaypoint = OptionalLong.of(nextWaypoint.get().index());
+                    updateNextWaypoint();
                     ObstacleCoursePublisher.updateWaypoints();
                 }
             } else {

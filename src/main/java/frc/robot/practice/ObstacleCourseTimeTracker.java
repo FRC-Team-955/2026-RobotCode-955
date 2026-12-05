@@ -10,10 +10,10 @@ import java.nio.file.StandardOpenOption;
 
 public class ObstacleCourseTimeTracker {
     public static void savePlayTime() {
-        if (ObstacleCourseManager.getRunStartTime() == -1)
+        if (ObstacleCourseManager.getRunStartTime().isEmpty())
             return;
 
-        var runTime = Timer.getFPGATimestamp() - ObstacleCourseManager.getRunStartTime();
+        var runTime = Timer.getFPGATimestamp() - ObstacleCourseManager.getRunStartTime().getAsDouble();
         try {
             Files.write(Path.of("obstacle_courses", SimManager.course.name + "_play_time.csv"), (runTime + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
         } catch (IOException ex) {
@@ -22,7 +22,8 @@ public class ObstacleCourseTimeTracker {
     }
 
     public static void saveSuccessfulRunTime() {
-        var runTime = Timer.getFPGATimestamp() - ObstacleCourseManager.getRunStartTime();
+        assert ObstacleCourseManager.getRunStartTime().isPresent();
+        var runTime = Timer.getFPGATimestamp() - ObstacleCourseManager.getRunStartTime().getAsDouble();
         System.out.println("Time: " + runTime);
         try {
             Files.write(Path.of("obstacle_courses", SimManager.course.name + "_run_times.csv"), (runTime + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);

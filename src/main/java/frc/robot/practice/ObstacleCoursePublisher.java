@@ -37,7 +37,7 @@ public class ObstacleCoursePublisher {
     static {
         testPointsPublisher.set(new Pose3d[0]);
         countdownPointsPublisher.set(new Pose3d[0]);
-        waypointsPublisher.set(new Pose3d[0]);
+        updateWaypoints();
         startPublisher.set(marker(SimManager.course.start));
         endPublisher.set(marker(SimManager.course.end));
     }
@@ -51,10 +51,19 @@ public class ObstacleCoursePublisher {
     }
 
     public static void updateWaypoints() {
-        List<Pose3d> toPublish = new ArrayList<>();
-        for (var waypoint : SimManager.course.waypoints) {
-            if (waypoint.index() > ObstacleCourseManager.getLastWaypoint()) {
-                toPublish.add(marker(waypoint.position()));
+        List<Pose3d> toPublish;
+        var lastWaypoint = ObstacleCourseManager.getLastWaypoint();
+        if (lastWaypoint.isEmpty()) {
+            toPublish = SimManager.course.waypoints
+                    .stream()
+                    .map(waypoint -> marker(waypoint.position()))
+                    .toList();
+        } else {
+            toPublish = new ArrayList<>();
+            for (var waypoint : SimManager.course.waypoints) {
+                if (waypoint.index() > lastWaypoint.getAsLong()) {
+                    toPublish.add(marker(waypoint.position()));
+                }
             }
         }
         waypointsPublisher.set(toPublish.toArray(Pose3d[]::new));
