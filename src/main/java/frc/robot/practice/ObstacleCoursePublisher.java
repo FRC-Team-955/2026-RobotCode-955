@@ -43,6 +43,9 @@ public class ObstacleCoursePublisher {
     private static final DoublePublisher courseBestRunSecondsPublisher = NetworkTableInstance.getDefault()
             .getDoubleTopic("/AdvantageKit/RealOutputs/ObstacleCourse/CourseBestRunSeconds")
             .publish();
+    private static final DoublePublisher courseLastRunSecondsPublisher = NetworkTableInstance.getDefault()
+            .getDoubleTopic("/AdvantageKit/RealOutputs/ObstacleCourse/CourseLastRunSeconds")
+            .publish();
 
     static {
         testPointsPublisher.set(new Pose3d[0]);
@@ -132,5 +135,6 @@ public class ObstacleCoursePublisher {
         totalPlayTimeHoursPublisher.set(ObstacleCourseTimeTracker.getTotalPlayTimeHours());
         coursePlayTimeHoursPublisher.set(ObstacleCourseTimeTracker.getCoursePlayTimeHours());
         courseBestRunSecondsPublisher.set(ObstacleCourseTimeTracker.getCourseBestRunSeconds());
+        courseLastRunSecondsPublisher.set(ObstacleCourseTimeTracker.getCourseLastRunSeconds());
     }
 }

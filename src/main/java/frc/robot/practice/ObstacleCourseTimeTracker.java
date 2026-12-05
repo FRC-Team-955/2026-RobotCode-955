@@ -15,6 +15,8 @@ public class ObstacleCourseTimeTracker {
     private static double coursePlayTimeSeconds;
     @Getter
     private static double courseBestRunSeconds;
+    @Getter
+    private static double courseLastRunSeconds;
 
     public static double getTotalPlayTimeHours() {
         return totalPlayTimeSeconds / 60 / 60;
@@ -92,17 +94,17 @@ public class ObstacleCourseTimeTracker {
     public static void saveSuccessfulRunTime() {
         assert ObstacleCourseManager.getRunStartTime().isPresent();
 
-        var runTime = Timer.getFPGATimestamp() - ObstacleCourseManager.getRunStartTime().getAsDouble();
-        System.out.println("Time: " + runTime);
+        courseLastRunSeconds = Timer.getFPGATimestamp() - ObstacleCourseManager.getRunStartTime().getAsDouble();
+        System.out.println("Time: " + courseLastRunSeconds);
 
         try {
-            Files.write(runTimesPath(), (runTime + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
+            Files.write(runTimesPath(), (courseLastRunSeconds + "\n").getBytes(), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
         } catch (IOException ex) {
             throw new RuntimeException(ex);
         }
 
-        if (runTime < courseBestRunSeconds) {
-            courseBestRunSeconds = runTime;
+        if (courseLastRunSeconds < courseBestRunSeconds) {
+            courseBestRunSeconds = courseLastRunSeconds;
             System.out.println("\tNew course best run");
             ObstacleCoursePublisher.updateTimeTracking();
         }
