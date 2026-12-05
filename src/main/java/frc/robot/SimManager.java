@@ -405,8 +405,6 @@ public class SimManager {
     }
 
     public static class ObstacleCourseArena extends SimulatedArena {
-        public static final double fieldSize = 10.0;
-
         public static final class ObstacleCourseObstaclesMap extends FieldMap {
             public ObstacleCourseObstaclesMap() {
                 for (final var rectangle : course.rectangles) {

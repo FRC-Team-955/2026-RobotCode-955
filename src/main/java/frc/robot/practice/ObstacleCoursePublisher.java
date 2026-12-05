@@ -83,22 +83,22 @@ public class ObstacleCoursePublisher {
     public static void updateTestPoints(List<Body> physicsBodies) {
         List<Pose3d> testPoints = new ArrayList<>();
 
-        // Top and bottom edges
         final double edgePointSpacing = 0.5;
-        for (double y = 0.0; y <= SimManager.ObstacleCourseArena.fieldSize; y += edgePointSpacing) {
+        // Top and bottom edges
+        for (double y = 0.0; y <= SimManager.course.size.getY(); y += edgePointSpacing) {
             testPoints.add(testPoint(0, y));
-            testPoints.add(testPoint(SimManager.ObstacleCourseArena.fieldSize, y));
+            testPoints.add(testPoint(SimManager.course.size.getX(), y));
         }
         // Side edges
-        for (double x = edgePointSpacing; x < SimManager.ObstacleCourseArena.fieldSize; x += edgePointSpacing) {
+        for (double x = edgePointSpacing; x < SimManager.course.size.getX(); x += edgePointSpacing) {
             testPoints.add(testPoint(x, 0));
-            testPoints.add(testPoint(x, SimManager.ObstacleCourseArena.fieldSize));
+            testPoints.add(testPoint(x, SimManager.course.size.getY()));
         }
 
         // Scan for obstacles
         final double obstaclePointSpacing = 0.1;
-        for (double x = 0.0; x <= SimManager.ObstacleCourseArena.fieldSize; x += obstaclePointSpacing) {
-            for (double y = 0.0; y <= SimManager.ObstacleCourseArena.fieldSize; y += obstaclePointSpacing) {
+        for (double x = 0.0; x <= SimManager.course.size.getX(); x += obstaclePointSpacing) {
+            for (double y = 0.0; y <= SimManager.course.size.getY(); y += obstaclePointSpacing) {
                 for (var body : physicsBodies) {
                     var bodyPose = GeometryConvertor.toWpilibPose2d(body.getTransform());
                     var testPoint = new Translation2d(

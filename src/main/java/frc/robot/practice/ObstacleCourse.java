@@ -18,6 +18,7 @@ public class ObstacleCourse {
     public record Waypoint(Translation2d position, long index) {}
 
     public final String name;
+    public final Translation2d size;
     public final Translation2d start;
     public final Translation2d end;
     public final List<Waypoint> waypoints = new ArrayList<>();
@@ -33,8 +34,13 @@ public class ObstacleCourse {
             Translation2d end = null;
 
             try (Reader reader = Files.newBufferedReader(Path.of("obstacle_courses", name + ".obstaclemap"))) {
-                var data = gson.fromJson(reader, Map[].class);
-                for (var entry : data) {
+                var data = gson.fromJson(reader, EncodedObstacleCourse.class);
+
+                if (data.size.length != 2)
+                    throw new Exception("Bad size length");
+                size = new Translation2d(data.size[0], data.size[1]);
+
+                for (var entry : data.features) {
                     var x = (double) entry.get("x");
                     var y = (double) entry.get("y");
                     switch ((String) entry.get("type")) {
@@ -72,5 +78,10 @@ public class ObstacleCourse {
         } catch (Exception ex) {
             throw new RuntimeException(ex);
         }
+    }
+
+    private static class EncodedObstacleCourse {
+        private double[] size;
+        private Map<String, ?>[] features;
     }
 }

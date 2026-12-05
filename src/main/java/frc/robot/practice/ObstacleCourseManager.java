@@ -106,9 +106,9 @@ public class ObstacleCourseManager {
                 var moduleTranslation = GeometryConvertor.toWpilibTranslation2d(SimManager.get().driveSimulation.getWorldPoint(GeometryConvertor.toDyn4jVector2(SimManager.get().driveSimulation.config.moduleTranslations[i])));
                 if (
                         moduleTranslation.getX() < 0 ||
-                                moduleTranslation.getX() > SimManager.ObstacleCourseArena.fieldSize ||
+                                moduleTranslation.getX() > SimManager.course.size.getX() ||
                                 moduleTranslation.getY() < 0 ||
-                                moduleTranslation.getY() > SimManager.ObstacleCourseArena.fieldSize
+                                moduleTranslation.getY() > SimManager.course.size.getY()
                 ) {
                     stop(false);
                 }
