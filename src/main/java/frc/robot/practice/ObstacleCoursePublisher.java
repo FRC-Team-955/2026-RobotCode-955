@@ -99,7 +99,7 @@ public class ObstacleCoursePublisher {
         }
 
         // Scan for obstacles
-        final double obstaclePointSpacing = 0.1;
+        final double obstaclePointSpacing = 0.05;
         for (double x = 0.0; x <= SimManager.course.size.getX(); x += obstaclePointSpacing) {
             for (double y = 0.0; y <= SimManager.course.size.getY(); y += obstaclePointSpacing) {
                 for (var body : physicsBodies) {
