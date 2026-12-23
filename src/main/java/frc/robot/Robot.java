@@ -159,6 +159,7 @@ public class Robot extends LoggedRobot {
                 robotContainer.superstructure.flywheel,
                 robotContainer.superstructure.hood,
                 robotContainer.superstructure.feeder,
+                robotContainer.superstructure.turret,
 
                 // Misc
                 robotContainer.canLogger,
@@ -203,6 +204,12 @@ public class Robot extends LoggedRobot {
         if (BuildConstants.isSim) {
             SimManager.get().periodicBeforeNormalCode();
             LoggedTracer.record("Simulation");
+        }
+
+        for (var periodic : periodics) {
+            //System.out.println("updateAndProcessInputs: " + periodic.getClass().getSimpleName());
+            periodic.updateAndProcessInputs();
+            LoggedTracer.record(periodic.getClass().getSimpleName() + "updateAndProcessInputs");
         }
 
         for (var periodic : periodics) {

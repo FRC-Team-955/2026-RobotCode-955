@@ -52,6 +52,12 @@ public class MechanismSim {
                 RobotController.getBatteryVoltage(),
                 Constants.loopPeriod
         );
+        // we also have to separately set the position and velocity so that the rev motor sim doesn't
+        // get out of sync with the wpilib sim
+        // in typical REV fashion, the docs say to use the rotor position/velocity but using that
+        // yields incorrect values. using mechanism position/velocity is actually correct
+        sparkSim.setPosition(mechanismPositionRad.getAsDouble());
+        sparkSim.setVelocity(mechanismVelocityRadPerSec.getAsDouble());
     }
 
     @FunctionalInterface
@@ -67,7 +73,7 @@ public class MechanismSim {
                     LinearSystemId.createDCMotorSystem(motor, JKgMetersSquared, gearRatio),
                     motor,
                     0.004,
-                    0.0
+                    0.001
             );
             motorSim.setAngle(initialPositionRad);
             return new MechanismSim(
@@ -101,7 +107,7 @@ public class MechanismSim {
                     simulateGravity,
                     initialPositionRad,
                     0.004,
-                    0.0
+                    0.001
             );
             return new MechanismSim(
                     gearRatio,

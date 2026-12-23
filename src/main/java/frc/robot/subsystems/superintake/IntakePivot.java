@@ -52,13 +52,14 @@ public class IntakePivot implements Periodic {
             .createTalonFX(
                     "Superintake/IntakePivot",
                     14,
+                    true,
                     new TalonFXConfiguration()
                             .withMotorOutput(new MotorOutputConfigs()
                                     .withNeutralMode(NeutralModeValue.Coast)
                                     .withInverted(InvertedValue.CounterClockwise_Positive))
                             .withCurrentLimits(new CurrentLimitsConfigs()
-                                    .withStatorCurrentLimit(50)
-                                    .withSupplyCurrentLimit(50))
+                                    .withStatorCurrentLimit(90)
+                                    .withSupplyCurrentLimit(70))
                             .withFeedback(new FeedbackConfigs()
                                     .withSensorToMechanismRatio(5.0 * 5.0 * 2.0)),
                     initialPositionRad,

@@ -1,9 +1,6 @@
 package frc.robot.subsystems.leds;
 
-import edu.wpi.first.wpilibj.AddressableLEDBuffer;
-import edu.wpi.first.wpilibj.AddressableLEDBufferView;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.LEDPattern;
+import edu.wpi.first.wpilibj.*;
 import edu.wpi.first.wpilibj.util.Color;
 import edu.wpi.first.wpilibj.util.Color8Bit;
 import frc.lib.Util;
@@ -20,6 +17,9 @@ import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.mechanism.LoggedMechanism2d;
 import org.littletonrobotics.junction.mechanism.LoggedMechanismLigament2d;
 import org.littletonrobotics.junction.mechanism.LoggedMechanismRoot2d;
+
+import java.util.LinkedList;
+import java.util.List;
 
 import static frc.robot.subsystems.leds.LEDConstants.createIO;
 import static frc.robot.subsystems.leds.LEDConstants.length;
@@ -109,51 +109,72 @@ public class LEDs implements Periodic {
     }
 
     private LEDPattern getDisabledPattern() {
+        LinkedList<LEDPattern> patterns = new LinkedList<>();
+
         if (isSomethingReallyWrong()) {
-            return LEDPatterns.somethingIsReallyWrong;
+            patterns.add(LEDPatterns.somethingIsReallyWrong);
+        }
+
+        if (operatorDashboard.turretNotHomedAlert.get()) {
+            patterns.add(LEDPatterns.turretNotHomed);
+        }
+
+        if (operatorDashboard.turretVerifyingAlert.get()) {
+            patterns.add(LEDPatterns.turretVerifying);
         }
 
         if (operatorDashboard.hoodNotHomedAlert.get()) {
-            return LEDPatterns.hoodNotHomed;
+            patterns.add(LEDPatterns.hoodNotHomed);
         }
 
         if (operatorDashboard.intakePivotNotHomedAlert.get()) {
-            return LEDPatterns.intakePivotNotHomed;
+            patterns.add(LEDPatterns.intakePivotNotHomed);
         }
 
         if (operatorDashboard.autoNotChosenAlert.get()) {
-            return LEDPatterns.autoNotChosen;
+            patterns.add(LEDPatterns.autoNotChosen);
         }
 
         if (operatorDashboard.isBatteryVoltageAlertActive()) {
-            return LEDPatterns.lowBattery;
+            patterns.add(LEDPatterns.lowBattery);
         }
 
         //if (operatorDashboard.autoChosen.get() && autoManager.getSelectedAutoStartingPose().isPresent() && !autoManager.isAtAutoStartingPose()) {
         //    LEDPatterns.autoPlacementProgress(autoManager::getPlacementProgress).applyTo(buffer);
         //} else {
-        return LEDPatterns.autoReady;
         //}
+
+        return cycleThroughPatterns(patterns, LEDPatterns.autoReady);
     }
 
     private LEDPattern getEnabledPatternFirstHalf() {
+        LinkedList<LEDPattern> patterns = new LinkedList<>();
+
+        if (superstructure.turret.isCloseToWrapping()) {
+            patterns.add(LEDPatterns.turretCloseToWrapping);
+        }
+
         if (isSomethingReallyWrong() ||
-                hubShiftTracker.gameDataBrokenAlert.get()) {
-            return LEDPatterns.somethingIsReallyWrong;
+                (DriverStation.isFMSAttached() && hubShiftTracker.gameDataBrokenAlert.get())) {
+            patterns.add(LEDPatterns.somethingIsReallyWrong);
         }
 
         if (deviceManager.anyMotorHasHighTemperature()) {
-            return LEDPatterns.hotMotors;
+            patterns.add(LEDPatterns.hotMotors);
         }
 
         if (operatorDashboard.isBatteryVoltageAlertActive()) {
-            return LEDPatterns.lowBattery;
+            patterns.add(LEDPatterns.lowBattery);
         }
 
-        return LEDPatterns.idle;
+        return cycleThroughPatterns(patterns, LEDPatterns.idle);
     }
 
     private LEDPattern getEnabledPatternSecondHalf() {
+        if (aprilTagVision.isAcceptedNewPose()) {
+            return LEDPatterns.visionUpdate;
+        }
+
         return switch (superstructure.getGoal()) {
             case SHOOT -> shootingKinematics.isShootingParametersMet()
                     ? LEDPatterns.shooting
@@ -163,8 +184,17 @@ public class LEDs implements Periodic {
                             : LEDPatterns.waitingForShift
             );
             case SHOOT_FORCE -> LEDPatterns.shootingForced;
+            case SHOOT_DEBUG -> LEDPatterns.shootingDebug;
             default -> LEDPatterns.idle;
         };
+    }
+
+    private static LEDPattern cycleThroughPatterns(List<LEDPattern> patterns, LEDPattern patternIfEmpty) {
+        if (patterns.isEmpty()) {
+            return patternIfEmpty;
+        }
+
+        return patterns.get((int) Math.floor(Timer.getTimestamp() % patterns.size()));
     }
 }
 

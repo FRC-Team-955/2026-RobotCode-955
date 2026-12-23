@@ -203,19 +203,19 @@ public class SimManager {
                         (intakeSimulation.obtainGamePieceFromIntake() || DriverStation.isTeleopEnabled())) {
                     lastShotTimestamp = Timer.getTimestamp();
 
-                    Pose2d robotPose = driveSimulation.getSimulatedDriveTrainPose();
+                    var shooterFacing = Rotation2d.fromRadians(superstructure.turret.getFieldRelativePositionRad());
                     var gamePiece = new RebuiltFuelOnFly(
-                            robotPose.getTranslation(),
-                            shootingKinematics.getFuelExitTranslation().toTranslation2d(),
+                            driveSimulation.getSimulatedDriveTrainPose().getTranslation(),
+                            shootingKinematics.getFuelExitTransform().getTranslation().toTranslation2d()
+                                    // necessary to counteract weird maple-sim logic that rotates shooter position by shooter facing
+                                    .rotateBy(shooterFacing.unaryMinus())
+                                    // this means we have to rotate by drivebase rotation ourselves
+                                    .rotateBy(driveSimulation.getSimulatedDriveTrainPose().getRotation()),
                             driveSimulation.getDriveTrainSimulatedChassisSpeedsFieldRelative(),
-                            robotPose.getRotation(),
-                            Meters.of(shootingKinematics.getFuelExitTranslation().getZ()),
+                            shooterFacing,
+                            Meters.of(shootingKinematics.getFuelExitTransform().getZ()),
                             MetersPerSecond.of(superstructure.flywheel.getVelocityRadPerSec() * Flywheel.radiusMeters),
-                            // Applying the shooter facing direction to the maple-sim parameter
-                            // causes issues because it causes the shooter position to be rotated
-                            // which puts it in the opposite corner of the robot. Instead, just
-                            // reverse the hood
-                            Radians.of(Math.PI - superstructure.hood.getShotAngleRad())
+                            Radians.of(superstructure.hood.getShotAngleRad())
                     );
                     if (!shootingKinematics.getShootingParameters().isPass()) {
                         gamePiece.disableBecomesGamePieceOnFieldAfterTouchGround();

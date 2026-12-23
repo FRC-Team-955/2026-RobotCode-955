@@ -30,11 +30,11 @@ public class Feeder implements Periodic {
     private final Motor motor = Motor
             .createSparkMax(
                     "Superstructure/Feeder",
-                    11,
+                    10,
                     new CtrlSparkMaxConfig()
                             .withInverted(true)
                             .withNeutralMode(NeutralModeValue.Brake)
-                            .withCurrentLimit(40)
+                            .withCurrentLimit(60)
                             .withGearRatio(3),
                     0.0,
                     MechanismSim.roller(0.01)

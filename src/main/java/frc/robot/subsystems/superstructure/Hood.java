@@ -6,6 +6,7 @@ import com.ctre.phoenix6.signals.StaticFeedforwardSignValue;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.filter.Debouncer;
 import edu.wpi.first.math.geometry.Rotation3d;
+import edu.wpi.first.math.geometry.Transform2d;
 import edu.wpi.first.math.geometry.Transform3d;
 import edu.wpi.first.math.geometry.Translation3d;
 import edu.wpi.first.math.util.Units;
@@ -51,9 +52,9 @@ public class Hood implements Periodic {
     private final Motor motor = Motor
             .createSparkMax(
                     "Superstructure/Hood",
-                    10,
+                    12,
                     new CtrlSparkMaxConfig()
-                            .withInverted(true)
+                            .withInverted(false)
                             .withCurrentLimit(30)
                             .withGearRatio(5.0 * 2.0 * (220.0 / 20.0))
                             .withNeutralMode(NeutralModeValue.Brake),
@@ -73,14 +74,15 @@ public class Hood implements Periodic {
                         .withG(0.2, GravityTypeValue.Arm_Cosine)
                         .withS(0.1, StaticFeedforwardSignValue.UseClosedLoopSign);
                 case SIM -> new LoggedTunablePIDF("Superstructure/Hood/Gains")
-                        .withP(2)
-                        .withG(1, GravityTypeValue.Arm_Cosine);
+                        .withP(5)
+                        .withG(1.05, GravityTypeValue.Arm_Cosine);
             });
 
     @RequiredArgsConstructor
     public enum Goal {
         STOW(() -> minPositionRad),
         SHOOT(() -> convertBetweenShotAngleAndHoodAngleRad(shootingKinematics.getShootingParameters().angleRad())),
+        SHOOT_DEBUG(() -> maxPositionRad),
         HOME(null),
         HOME_FINALIZE(null),
         ;
@@ -180,12 +182,13 @@ public class Hood implements Periodic {
     }
 
     public Transform3d getMechanismTransform() {
+        Transform2d rotationAxis = ShootingKinematics.turretRotationAxisTransformAtCurrentTime.get();
         return new Transform3d(
-                new Translation3d(Units.inchesToMeters(-6.910046), Units.inchesToMeters(-9.109744), Units.inchesToMeters(12.861381)),
-                new Rotation3d(0.0, Units.degreesToRadians(-90.0), Math.PI)
+                new Translation3d(rotationAxis.getX(), rotationAxis.getY(), ShootingKinematics.bottomOfFrameRailsToFlywheelHeightMeters),
+                new Rotation3d(rotationAxis.getRotation())
         ).plus(new Transform3d(
-                new Translation3d(),
-                new Rotation3d(0.0, motor.getPositionRad(), 0.0)
+                new Translation3d(ShootingKinematics.centerOfTurretRotationAxisToCenterOfFlywheelMeters, 0.0, 0.0),
+                new Rotation3d(0.0, Units.degreesToRadians(-90.0) + motor.getPositionRad(), 0.0)
         ));
     }
 }

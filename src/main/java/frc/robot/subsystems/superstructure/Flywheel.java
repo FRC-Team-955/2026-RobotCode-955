@@ -9,6 +9,7 @@ import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.ctre.phoenix6.signals.StaticFeedforwardSignValue;
 import edu.wpi.first.math.geometry.Rotation3d;
+import edu.wpi.first.math.geometry.Transform2d;
 import edu.wpi.first.math.geometry.Transform3d;
 import edu.wpi.first.math.geometry.Translation3d;
 import edu.wpi.first.math.util.Units;
@@ -44,11 +45,12 @@ public class Flywheel implements Periodic {
                     .withSupplyCurrentLimit(30))
             .withFeedback(new FeedbackConfigs()
                     .withSensorToMechanismRatio(1));
-    private final MechanismSim.Builder mechanismSimBuilder = MechanismSim.roller(0.01);
+    private final MechanismSim.Builder mechanismSimBuilder = MechanismSim.roller(0.001);
     private final Motor leaderMotor = Motor
             .createTalonFX(
                     "Superstructure/Flywheel/Leader",
                     16,
+                    false,
                     motorConfig,
                     0.0,
                     mechanismSimBuilder
@@ -67,7 +69,8 @@ public class Flywheel implements Periodic {
     private final Motor followerMotor = Motor
             .createTalonFX(
                     "Superstructure/Flywheel/Follower",
-                    19,
+                    17,
+                    false,
                     motorConfig,
                     0.0,
                     mechanismSimBuilder
@@ -78,6 +81,7 @@ public class Flywheel implements Periodic {
     public enum Goal {
         IDLE(() -> 0),
         SHOOT(() -> shootingKinematics.getShootingParameters().velocityRPM()),
+        SHOOT_DEBUG(() -> 450.0),
         EJECT(ejectRPM::get),
         ;
 
@@ -127,11 +131,12 @@ public class Flywheel implements Periodic {
     }
 
     public Transform3d getMechanismTransform() {
+        Transform2d rotationAxis = ShootingKinematics.turretRotationAxisTransformAtCurrentTime.get();
         return new Transform3d(
-                new Translation3d(Units.inchesToMeters(-6.910046), Units.inchesToMeters(-9.109744), Units.inchesToMeters(12.861381)),
-                new Rotation3d(0.0, 0.0, 0.0)
+                new Translation3d(rotationAxis.getX(), rotationAxis.getY(), ShootingKinematics.bottomOfFrameRailsToFlywheelHeightMeters),
+                new Rotation3d(rotationAxis.getRotation())
         ).plus(new Transform3d(
-                new Translation3d(),
+                new Translation3d(ShootingKinematics.centerOfTurretRotationAxisToCenterOfFlywheelMeters, 0.0, 0.0),
                 new Rotation3d(0.0, leaderMotor.getPositionRad(), 0.0)
         ));
     }
